@@ -93,11 +93,11 @@ Rules:
     final compressedBytes = await _compressImage(imageFile);
     final base64Image = base64Encode(compressedBytes);
 
-    final url = Uri.parse(
-      '${AppConstants.geminiBaseUrl}/${AppConstants.geminiVisionModel}:generateContent'
-          '?key=${AppConstants.geminiApiKey}',
-    );
-
+    // final url = Uri.parse(
+    //   '${AppConstants.geminiBaseUrl}/${AppConstants.geminiVisionModel}:generateContent'
+    //       '?key=${AppConstants.geminiApiKey}',
+    // );
+    //
     final body = jsonEncode({
       'contents': [
         {
@@ -118,13 +118,48 @@ Rules:
         'maxOutputTokens': 2048,
       },
     });
+    //
+    // http.Response response;
+    // try {
+    //   response = await http
+    //       .post(url,
+    //       headers: {'Content-Type': 'application/json'}, body: body)
+    //       .timeout(const Duration(seconds: 30));
+    // } catch (_) {
+    //   throw const SnapNoteException(
+    //     'Could not reach the server. Check your internet connection and try again.',
+    //     SnapNoteErrorType.networkError,
+    //   );
+    // }
+
+
+    Future<http.Response> sendRequest(String model) async {
+      final url = Uri.parse(
+        '${AppConstants.geminiBaseUrl}/$model:generateContent'
+            '?key=${AppConstants.geminiApiKey}',
+      );
+
+      return await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: body,
+      ).timeout(const Duration(seconds: 30));
+    }
 
     http.Response response;
+
     try {
-      response = await http
-          .post(url,
-          headers: {'Content-Type': 'application/json'}, body: body)
-          .timeout(const Duration(seconds: 30));
+      // First try Gemini 2.5 Flash
+      response = await sendRequest(
+        AppConstants.geminiVisionModel,
+      );
+
+      // If quota/rate limit hit, silently retry with 2.0 Flash
+      if (response.statusCode == 429) {
+        response = await sendRequest(
+          AppConstants.geminiVisionFallback,
+        );
+      }
     } catch (_) {
       throw const SnapNoteException(
         'Could not reach the server. Check your internet connection and try again.',

@@ -82,6 +82,9 @@ dependencies:
   image: ^4.2.0
   http: ^1.2.2
 
+  url_launcher: ^6.3.0
+
+
 
 
 

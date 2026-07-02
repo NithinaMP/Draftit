@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/auth_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_widgets.dart';
@@ -15,24 +15,23 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen>
     with TickerProviderStateMixin {
-  // Mode: 'login' | 'register'
   String _mode = 'login';
 
-  String? _savedEmail;        // loaded from SharedPreferences on init
-  bool _showSuggestion = false; // controls whether the card shows
+  final _nameCtrl    = TextEditingController();
+  final _emailCtrl   = TextEditingController();
+  final _passCtrl    = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  final _formKey     = GlobalKey<FormState>();
 
-  // Controllers
-  final _nameCtrl      = TextEditingController();
-  final _emailCtrl     = TextEditingController();
-  final _passCtrl      = TextEditingController();
-  final _confirmCtrl   = TextEditingController();
-  final _formKey        = GlobalKey<FormState>();
+  // ── Focus nodes for keyboard Next/Done flow ───────────────────────────────
+  final _nameFocus    = FocusNode();
+  final _emailFocus   = FocusNode();
+  final _passFocus    = FocusNode();
+  final _confirmFocus = FocusNode();
 
-  // Visibility toggles
   bool _obscurePass    = true;
   bool _obscureConfirm = true;
 
-  // Animation
   late final AnimationController _floatCtrl;
   late final AnimationController _fadeCtrl;
   late final AnimationController _shakeCtrl;
@@ -45,28 +44,20 @@ class _LoginScreenState extends State<LoginScreen>
     super.initState();
 
     _floatCtrl = AnimationController(
-        vsync: this, duration: const Duration(seconds: 3))..repeat(reverse: true);
+        vsync: this, duration: const Duration(seconds: 3))
+      ..repeat(reverse: true);
     _floatAnim = Tween<double>(begin: -8, end: 8).animate(
         CurvedAnimation(parent: _floatCtrl, curve: Curves.easeInOut));
 
     _fadeCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 700))..forward();
+        vsync: this, duration: const Duration(milliseconds: 700))
+      ..forward();
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
 
     _shakeCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 500));
     _shakeAnim = Tween<double>(begin: 0, end: 1).animate(
         CurvedAnimation(parent: _shakeCtrl, curve: Curves.elasticIn));
-
-
-    _loadSavedEmail();
-
-// Hide suggestion when user starts typing manually
-    _emailCtrl.addListener(() {
-      if (_showSuggestion && _emailCtrl.text != _savedEmail) {
-        setState(() => _showSuggestion = false);
-      }
-    });
   }
 
   @override
@@ -78,6 +69,10 @@ class _LoginScreenState extends State<LoginScreen>
     _emailCtrl.dispose();
     _passCtrl.dispose();
     _confirmCtrl.dispose();
+    _nameFocus.dispose();
+    _emailFocus.dispose();
+    _passFocus.dispose();
+    _confirmFocus.dispose();
     super.dispose();
   }
 
@@ -102,38 +97,50 @@ class _LoginScreenState extends State<LoginScreen>
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) => Padding(
           padding: EdgeInsets.only(
-              left: 24, right: 24, top: 20,
+              left: 24,
+              right: 24,
+              top: 20,
               bottom: MediaQuery.of(ctx).viewInsets.bottom + 32),
-          child: Column(mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Center(child: Container(
-                  width: 40, height: 4,
-                  margin: const EdgeInsets.only(bottom: 24),
-                  decoration: BoxDecoration(
-                      color: AppTheme.borderOf(context),
-                      borderRadius: BorderRadius.circular(2)),
-                )),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 24),
+                      decoration: BoxDecoration(
+                          color: AppTheme.borderOf(context),
+                          borderRadius: BorderRadius.circular(2)),
+                    )),
                 if (sent) ...[
-                  Center(child: Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                        color: AppTheme.success.withOpacity(0.1),
-                        shape: BoxShape.circle),
-                    child: const Icon(Icons.mark_email_read_rounded,
-                        color: AppTheme.success, size: 40),
-                  )),
+                  Center(
+                      child: Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                            color: AppTheme.success.withOpacity(0.1),
+                            shape: BoxShape.circle),
+                        child: const Icon(Icons.mark_email_read_rounded,
+                            color: AppTheme.success, size: 40),
+                      )),
                   const SizedBox(height: 20),
-                  Center(child: Text('Email Sent!',
-                      style: GoogleFonts.playfairDisplay(
-                          fontSize: 24, fontWeight: FontWeight.w700,
-                          color: AppTheme.textPrimaryOf(context)))),
+                  Center(
+                      child: Text('Email Sent!',
+                          style: GoogleFonts.playfairDisplay(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.textPrimaryOf(context)))),
                   const SizedBox(height: 8),
-                  Center(child: Text(
-                    'A password reset link has been sent to\n${emailCtrl.text.trim()}\n\nCheck your inbox and spam folder.',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.dmSans(
-                        fontSize: 14, color: AppTheme.textSecondaryOf(context), height: 1.6),
-                  )),
+                  Center(
+                      child: Text(
+                        'A password reset link has been sent to\n${emailCtrl.text.trim()}\n\nCheck your inbox and spam folder.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.dmSans(
+                            fontSize: 14,
+                            color: AppTheme.textSecondaryOf(context),
+                            height: 1.6),
+                      )),
                   const SizedBox(height: 24),
                   GradientButton(
                     label: 'Back to Sign In',
@@ -143,13 +150,16 @@ class _LoginScreenState extends State<LoginScreen>
                 ] else ...[
                   Text('Reset Password',
                       style: GoogleFonts.playfairDisplay(
-                          fontSize: 24, fontWeight: FontWeight.w700,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
                           color: AppTheme.textPrimaryOf(context))),
                   const SizedBox(height: 8),
                   Text(
                     'Enter your email address and we will send you a link to reset your password.',
                     style: GoogleFonts.dmSans(
-                        fontSize: 14, color: AppTheme.textSecondaryOf(context), height: 1.5),
+                        fontSize: 14,
+                        color: AppTheme.textSecondaryOf(context),
+                        height: 1.5),
                   ),
                   const SizedBox(height: 24),
                   if (error != null)
@@ -163,14 +173,16 @@ class _LoginScreenState extends State<LoginScreen>
                         const Icon(Icons.error_outline_rounded,
                             color: AppTheme.error, size: 16),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(error!,
-                            style: const TextStyle(color: AppTheme.error, fontSize: 13))),
+                        Expanded(
+                            child: Text(error!,
+                                style: const TextStyle(
+                                    color: AppTheme.error, fontSize: 13))),
                       ]),
                     ),
                   TextFormField(
                     controller: emailCtrl,
                     keyboardType: TextInputType.emailAddress,
-                    style:  TextStyle(color: AppTheme.textPrimaryOf(context)),
+                    style: TextStyle(color: AppTheme.textPrimaryOf(context)),
                     decoration: const InputDecoration(
                       labelText: 'Email address',
                       prefixIcon: Icon(Icons.email_outlined, size: 20),
@@ -184,15 +196,17 @@ class _LoginScreenState extends State<LoginScreen>
                       isLoading: auth.status == AuthStatus.loading,
                       onPressed: () async {
                         if (emailCtrl.text.trim().isEmpty) {
-                          setModal(() => error = 'Please enter your email address.');
+                          setModal(() =>
+                          error = 'Please enter your email address.');
                           return;
                         }
                         if (!emailCtrl.text.contains('@')) {
-                          setModal(() => error = 'Please enter a valid email address.');
+                          setModal(() =>
+                          error = 'Please enter a valid email address.');
                           return;
                         }
-                        final ok = await auth.sendPasswordResetEmail(
-                            emailCtrl.text.trim());
+                        final ok = await auth
+                            .sendPasswordResetEmail(emailCtrl.text.trim());
                         if (ok) {
                           setModal(() => sent = true);
                         } else {
@@ -206,23 +220,6 @@ class _LoginScreenState extends State<LoginScreen>
         ),
       ),
     );
-  }
-
-
-  Future<void> _loadSavedEmail() async {
-    final prefs = await SharedPreferences.getInstance();
-    final email = prefs.getString('last_used_email');
-    if (email != null && email.isNotEmpty && mounted) {
-      setState(() {
-        _savedEmail = email;
-        _showSuggestion = true;
-      });
-    }
-  }
-
-  Future<void> _saveEmail(String email) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('last_used_email', email);
   }
 
   Future<void> _handleSubmit() async {
@@ -248,13 +245,14 @@ class _LoginScreenState extends State<LoginScreen>
     }
 
     if (success) {
-      await _saveEmail(_emailCtrl.text.trim());
+      // ── Tell Android to offer "Save password?" to the user ───────────────
+      // shouldSave: true → Google Password Manager shows the bottom sheet
+      // asking "Save password for DraftIt?" exactly like in your screenshot.
+      // On the next login, tapping the saved credential fills both fields.
+      TextInput.finishAutofillContext(shouldSave: true);
     } else if (mounted) {
       _shakeCtrl.forward(from: 0);
     }
-    // if (!success && mounted) {
-    //   _shakeCtrl.forward(from: 0);
-    // }
   }
 
   Future<void> _handleGoogle() async {
@@ -271,20 +269,23 @@ class _LoginScreenState extends State<LoginScreen>
       backgroundColor: AppTheme.bgOf(context),
       body: Stack(
         children: [
-          // Ambient orbs
           Positioned(
-              top: -120, right: -80,
-              child: _Orb(size: 300, color: AppTheme.accent.withOpacity(0.1))),
+              top: -120,
+              right: -80,
+              child:
+              _Orb(size: 300, color: AppTheme.accent.withOpacity(0.1))),
           Positioned(
-              bottom: -80, left: -60,
-              child: _Orb(size: 250, color: const Color(0xFF9D40FF).withOpacity(0.08))),
+              bottom: -80,
+              left: -60,
+              child: _Orb(
+                  size: 250,
+                  color: const Color(0xFF9D40FF).withOpacity(0.08))),
 
           SafeArea(
             child: FadeTransition(
               opacity: _fadeAnim,
               child: Column(
                 children: [
-                  // Tab switcher at top
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
                     child: _ModeSelector(
@@ -301,7 +302,6 @@ class _LoginScreenState extends State<LoginScreen>
                         children: [
                           const SizedBox(height: 32),
 
-                          // Floating logo
                           AnimatedBuilder(
                             animation: _floatAnim,
                             builder: (_, child) => Transform.translate(
@@ -313,7 +313,6 @@ class _LoginScreenState extends State<LoginScreen>
 
                           const SizedBox(height: 36),
 
-                          // Headline
                           AnimatedSwitcher(
                             duration: const Duration(milliseconds: 300),
                             child: Column(
@@ -339,7 +338,9 @@ class _LoginScreenState extends State<LoginScreen>
                                   style: Theme.of(context)
                                       .textTheme
                                       .bodyLarge
-                                      ?.copyWith(color: AppTheme.textSecondaryOf(context)),
+                                      ?.copyWith(
+                                      color: AppTheme.textSecondaryOf(
+                                          context)),
                                 ),
                               ],
                             ),
@@ -347,7 +348,7 @@ class _LoginScreenState extends State<LoginScreen>
 
                           const SizedBox(height: 32),
 
-                          // Error banner
+                          // Error banner — completely untouched
                           Consumer<AuthProvider>(
                             builder: (_, auth, __) {
                               if (auth.errorMessage == null) {
@@ -357,7 +358,8 @@ class _LoginScreenState extends State<LoginScreen>
                                 animation: _shakeAnim,
                                 builder: (_, child) => Transform.translate(
                                   offset: Offset(
-                                    8 * _shakeAnim.value *
+                                    8 *
+                                        _shakeAnim.value *
                                         (1 - _shakeAnim.value) *
                                         (0.5 - _shakeAnim.value).sign,
                                     0,
@@ -371,13 +373,17 @@ class _LoginScreenState extends State<LoginScreen>
                                     color: AppTheme.error.withOpacity(0.1),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                        color: AppTheme.error.withOpacity(0.35)),
+                                        color: AppTheme.error
+                                            .withOpacity(0.35)),
                                   ),
                                   child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                    CrossAxisAlignment.start,
                                     children: [
-                                      const Icon(Icons.error_outline_rounded,
-                                          color: AppTheme.error, size: 18),
+                                      const Icon(
+                                          Icons.error_outline_rounded,
+                                          color: AppTheme.error,
+                                          size: 18),
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Text(
@@ -391,8 +397,10 @@ class _LoginScreenState extends State<LoginScreen>
                                       ),
                                       GestureDetector(
                                         onTap: auth.clearError,
-                                        child: const Icon(Icons.close_rounded,
-                                            color: AppTheme.error, size: 16),
+                                        child: const Icon(
+                                            Icons.close_rounded,
+                                            color: AppTheme.error,
+                                            size: 16),
                                       ),
                                     ],
                                   ),
@@ -401,187 +409,189 @@ class _LoginScreenState extends State<LoginScreen>
                             },
                           ),
 
-                          // Form
-                          Form(
-                            key: _formKey,
-                            child: Column(
-                              children: [
-                                // Name field — only on register
-                                AnimatedSize(
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeInOut,
-                                  child: _mode == 'register'
-                                      ? Padding(
-                                    padding: const EdgeInsets.only(bottom: 16),
-                                    child: _FormField(
-                                      controller: _nameCtrl,
-                                      label: 'Full Name',
-                                      hint: 'Enter',
-                                      icon: Icons.person_outline_rounded,
-                                      validator: (v) {
-                                        if (v == null || v.trim().isEmpty) {
-                                          return 'Please enter your name';
-                                        }
-                                        if (v.trim().length < 2) {
-                                          return 'Name must be at least 2 characters';
-                                        }
-                                        return null;
-                                      },
-                                    ),
-                                  )
-                                      : const SizedBox.shrink(),
-                                ),
-
-                                // Email
-                                _FormField(
-                                  controller: _emailCtrl,
-                                  label: 'Email address',
-                                  hint: 'you@example.com',
-                                  icon: Icons.email_outlined,
-                                  type: TextInputType.emailAddress,
-                                  validator: (v) {
-                                    if (v == null || v.isEmpty) {
-                                      return 'Please enter your email';
-                                    }
-                                    if (!v.contains('@') || !v.contains('.')) {
-                                      return 'Enter a valid email address';
-                                    }
-                                    return null;
-                                  },
-                                ),
-
-                                // Email suggestion card
-                                AnimatedSize(
-                                  duration: const Duration(milliseconds: 250),
-                                  curve: Curves.easeOut,
-                                  child: _showSuggestion && _savedEmail != null && _mode == 'login'
-                                      ? GestureDetector(
-                                    onTap: () {
-                                      _emailCtrl.text = _savedEmail!;
-                                      _emailCtrl.selection = TextSelection.fromPosition(
-                                        TextPosition(offset: _savedEmail!.length),
-                                      );
-                                      setState(() => _showSuggestion = false);
-                                    },
-                                    child: Container(
-                                      margin: const EdgeInsets.only(top: 8),
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 14, vertical: 12),
-                                      decoration: BoxDecoration(
-                                        color: AppTheme.surfaceOf(context),
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                            color: AppTheme.accent.withOpacity(0.35)),
+                          // ── AutofillGroup wraps the entire Form ───────────
+                          // This is what makes the Google Password Manager
+                          // sheet appear (like in your screenshot).
+                          // Android watches these tagged fields together as
+                          // one credential set — email + password.
+                          // On first successful login → Android offers to save.
+                          // On next login → shows the bottom sheet with saved
+                          // credentials, user taps → both fields fill at once.
+                          AutofillGroup(
+                            child: Form(
+                              key: _formKey,
+                              child: Column(
+                                children: [
+                                  // Name — register only, no autofill needed
+                                  AnimatedSize(
+                                    duration:
+                                    const Duration(milliseconds: 300),
+                                    curve: Curves.easeInOut,
+                                    child: _mode == 'register'
+                                        ? Padding(
+                                      padding: const EdgeInsets.only(
+                                          bottom: 16),
+                                      child: _FormField(
+                                        controller: _nameCtrl,
+                                        focusNode: _nameFocus,
+                                        label: 'Full Name',
+                                        hint: 'Enter',
+                                        icon:
+                                        Icons.person_outline_rounded,
+                                        textInputAction:
+                                        TextInputAction.next,
+                                        onFieldSubmitted: (_) =>
+                                            _emailFocus.requestFocus(),
+                                        validator: (v) {
+                                          if (v == null ||
+                                              v.trim().isEmpty) {
+                                            return 'Please enter your name';
+                                          }
+                                          if (v.trim().length < 2) {
+                                            return 'Name must be at least 2 characters';
+                                          }
+                                          return null;
+                                        },
                                       ),
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.history_rounded,
-                                              size: 16,
-                                              color: AppTheme.accentLight),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Text(
-                                              _savedEmail!,
-                                              style: GoogleFonts.dmSans(
-                                                fontSize: 14,
-                                                color: AppTheme.textPrimaryOf(context),
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                          ),
-                                          Icon(Icons.arrow_forward_ios_rounded,
-                                              size: 13,
-                                              color: AppTheme.textSecondaryOf(context)),
-                                        ],
-                                      ),
-                                    ),
-                                  )
-                                      : const SizedBox.shrink(),
-                                ),
+                                    )
+                                        : const SizedBox.shrink(),
+                                  ),
 
-                                const SizedBox(height: 16),
-
-                                // Password
-                                _PasswordField(
-                                  controller: _passCtrl,
-                                  label: 'Password',
-                                  obscure: _obscurePass,
-                                  onToggle: () =>
-                                      setState(() => _obscurePass = !_obscurePass),
-                                  validator: (v) {
-                                    if (v == null || v.isEmpty) {
-                                      return 'Please enter your password';
-                                    }
-                                    if (v.length < 6) {
-                                      return 'Password must be at least 6 characters';
-                                    }
-                                    if (_mode == 'register') {
-                                      if (!v.contains(RegExp(r'[A-Z]')) &&
-                                          !v.contains(RegExp(r'[0-9]'))) {
-                                        return 'Include at least one number or uppercase letter';
+                                  // ── Email — tagged for autofill ───────────
+                                  _FormField(
+                                    controller: _emailCtrl,
+                                    focusNode: _emailFocus,
+                                    label: 'Email address',
+                                    hint: 'you@example.com',
+                                    icon: Icons.email_outlined,
+                                    type: TextInputType.emailAddress,
+                                    autofillHints: const [
+                                      AutofillHints.email,
+                                      AutofillHints.username,
+                                    ],
+                                    textInputAction: TextInputAction.next,
+                                    onFieldSubmitted: (_) =>
+                                        _passFocus.requestFocus(),
+                                    validator: (v) {
+                                      if (v == null || v.isEmpty) {
+                                        return 'Please enter your email';
                                       }
-                                    }
-                                    return null;
-                                  },
-                                ),
+                                      if (!v.contains('@') ||
+                                          !v.contains('.')) {
+                                        return 'Enter a valid email address';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 16),
 
-                                // Forgot password — only on login
-                                if (_mode == 'login')
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: GestureDetector(
-                                      onTap: () => _showForgotPassword(context),
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(top: 8),
-                                        child: Text(
-                                          'Forgot Password?',
-                                          style: GoogleFonts.spaceGrotesk(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppTheme.accentLight,
+                                  // ── Password — tagged for autofill ────────
+                                  _PasswordField(
+                                    controller: _passCtrl,
+                                    focusNode: _passFocus,
+                                    label: 'Password',
+                                    obscure: _obscurePass,
+                                    // Login: Done submits. Register: Next → confirm
+                                    textInputAction: _mode == 'login'
+                                        ? TextInputAction.done
+                                        : TextInputAction.next,
+                                    onFieldSubmitted: _mode == 'login'
+                                        ? (_) => _handleSubmit()
+                                        : (_) =>
+                                        _confirmFocus.requestFocus(),
+                                    autofillHints: const [
+                                      AutofillHints.password,
+                                    ],
+                                    onToggle: () => setState(
+                                            () => _obscurePass = !_obscurePass),
+                                    validator: (v) {
+                                      if (v == null || v.isEmpty) {
+                                        return 'Please enter your password';
+                                      }
+                                      if (v.length < 6) {
+                                        return 'Password must be at least 6 characters';
+                                      }
+                                      if (_mode == 'register') {
+                                        if (!v.contains(RegExp(r'[A-Z]')) &&
+                                            !v.contains(RegExp(r'[0-9]'))) {
+                                          return 'Include at least one number or uppercase letter';
+                                        }
+                                      }
+                                      return null;
+                                    },
+                                  ),
+
+                                  // Forgot password
+                                  if (_mode == 'login')
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: GestureDetector(
+                                        onTap: () =>
+                                            _showForgotPassword(context),
+                                        child: Padding(
+                                          padding:
+                                          const EdgeInsets.only(top: 8),
+                                          child: Text(
+                                            'Forgot Password?',
+                                            style: GoogleFonts.spaceGrotesk(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppTheme.accentLight,
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
 
-                                // Confirm password — only on register
-                                AnimatedSize(
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeInOut,
-                                  child: _mode == 'register'
-                                      ? Padding(
-                                    padding: const EdgeInsets.only(top: 16),
-                                    child: _PasswordField(
-                                      controller: _confirmCtrl,
-                                      label: 'Confirm Password',
-                                      obscure: _obscureConfirm,
-                                      onToggle: () => setState(
-                                              () => _obscureConfirm =
-                                          !_obscureConfirm),
-                                      validator: (v) {
-                                        if (v == null || v.isEmpty) {
-                                          return 'Please confirm your password';
-                                        }
-                                        if (v != _passCtrl.text) {
-                                          return 'Passwords do not match';
-                                        }
-                                        return null;
-                                      },
-                                    ),
-                                  )
-                                      : const SizedBox.shrink(),
-                                ),
-                              ],
+                                  // Confirm password — register only
+                                  AnimatedSize(
+                                    duration:
+                                    const Duration(milliseconds: 300),
+                                    curve: Curves.easeInOut,
+                                    child: _mode == 'register'
+                                        ? Padding(
+                                      padding: const EdgeInsets.only(
+                                          top: 16),
+                                      child: _PasswordField(
+                                        controller: _confirmCtrl,
+                                        focusNode: _confirmFocus,
+                                        label: 'Confirm Password',
+                                        obscure: _obscureConfirm,
+                                        textInputAction:
+                                        TextInputAction.done,
+                                        onFieldSubmitted: (_) =>
+                                            _handleSubmit(),
+                                        // No autofillHints on confirm —
+                                        // it's not a real credential field
+                                        onToggle: () => setState(() =>
+                                        _obscureConfirm =
+                                        !_obscureConfirm),
+                                        validator: (v) {
+                                          if (v == null || v.isEmpty) {
+                                            return 'Please confirm your password';
+                                          }
+                                          if (v != _passCtrl.text) {
+                                            return 'Passwords do not match';
+                                          }
+                                          return null;
+                                        },
+                                      ),
+                                    )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
 
                           const SizedBox(height: 28),
 
-                          // Submit button
+                          // Submit button — untouched
                           Consumer<AuthProvider>(
                             builder: (_, auth, __) => GradientButton(
-                              label: _mode == 'login' ? 'Sign In' : 'Create Account',
+                              label: _mode == 'login'
+                                  ? 'Sign In'
+                                  : 'Create Account',
                               icon: _mode == 'login'
                                   ? Icons.login_rounded
                                   : Icons.person_add_outlined,
@@ -592,20 +602,24 @@ class _LoginScreenState extends State<LoginScreen>
 
                           const SizedBox(height: 20),
 
-                          // Divider
                           Row(children: [
-                            Expanded(child: Divider(color: AppTheme.borderOf(context))),
+                            Expanded(
+                                child: Divider(
+                                    color: AppTheme.borderOf(context))),
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              padding:
+                              const EdgeInsets.symmetric(horizontal: 14),
                               child: Text('or continue with',
-                                  style: Theme.of(context).textTheme.bodyMedium),
+                                  style:
+                                  Theme.of(context).textTheme.bodyMedium),
                             ),
-                            Expanded(child: Divider(color: AppTheme.borderOf(context))),
+                            Expanded(
+                                child: Divider(
+                                    color: AppTheme.borderOf(context))),
                           ]),
 
                           const SizedBox(height: 20),
 
-                          // Google Sign-In
                           Consumer<AuthProvider>(
                             builder: (_, auth, __) => _GoogleButton(
                               isLoading: auth.status == AuthStatus.loading,
@@ -615,11 +629,10 @@ class _LoginScreenState extends State<LoginScreen>
 
                           const SizedBox(height: 24),
 
-                          // Password strength indicator (register only)
-                          if (_mode == 'register')
-                            _PasswordStrengthBar(controller: _passCtrl),
-
-                          const SizedBox(height: 40),
+                          // if (_mode == 'register')
+                          //   _PasswordStrengthBar(controller: _passCtrl),
+                          //
+                          // const SizedBox(height: 40),
                         ],
                       ),
                     ),
@@ -634,7 +647,7 @@ class _LoginScreenState extends State<LoginScreen>
   }
 }
 
-// ─── Mode Selector (Login / Register tabs) ────────────────────────────────────
+// ─── Mode Selector ────────────────────────────────────────────────────────────
 class _ModeSelector extends StatelessWidget {
   final String current;
   final Function(String) onSelect;
@@ -650,9 +663,13 @@ class _ModeSelector extends StatelessWidget {
         border: Border.all(color: AppTheme.borderOf(context)),
       ),
       child: Row(children: [
-        _Tab(label: 'Sign In', active: current == 'login',
+        _Tab(
+            label: 'Sign In',
+            active: current == 'login',
             onTap: () => onSelect('login')),
-        _Tab(label: 'Register', active: current == 'register',
+        _Tab(
+            label: 'Register',
+            active: current == 'register',
             onTap: () => onSelect('register')),
       ]),
     );
@@ -663,7 +680,8 @@ class _Tab extends StatelessWidget {
   final String label;
   final bool active;
   final VoidCallback onTap;
-  const _Tab({required this.label, required this.active, required this.onTap});
+  const _Tab(
+      {required this.label, required this.active, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -686,7 +704,9 @@ class _Tab extends StatelessWidget {
               style: GoogleFonts.spaceGrotesk(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: active ? Colors.white : AppTheme.textSecondaryOf(context),
+                color: active
+                    ? Colors.white
+                    : AppTheme.textSecondaryOf(context),
               ),
             ),
           ),
@@ -723,8 +743,6 @@ class _DraftItLogo extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: Image.asset('assets/images/logo.png', fit: BoxFit.cover),
-        // child: const Icon(Icons.edit_note_rounded,
-        //     color: Colors.white, size: 28),
       ),
       const SizedBox(width: 14),
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -743,20 +761,30 @@ class _DraftItLogo extends StatelessWidget {
 }
 
 // ─── Form Field ───────────────────────────────────────────────────────────────
+// Added focusNode, autofillHints, textInputAction, onFieldSubmitted.
+// Everything else identical to original.
 class _FormField extends StatelessWidget {
   final TextEditingController controller;
+  final FocusNode focusNode;
   final String label;
   final String hint;
   final IconData icon;
   final TextInputType type;
+  final List<String>? autofillHints;
+  final TextInputAction textInputAction;
+  final ValueChanged<String>? onFieldSubmitted;
   final String? Function(String?) validator;
 
   const _FormField({
     required this.controller,
+    required this.focusNode,
     required this.label,
     required this.hint,
     required this.icon,
     this.type = TextInputType.text,
+    this.autofillHints,
+    this.textInputAction = TextInputAction.next,
+    this.onFieldSubmitted,
     required this.validator,
   });
 
@@ -764,8 +792,12 @@ class _FormField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
+      focusNode: focusNode,
       keyboardType: type,
-      style:  TextStyle(color: AppTheme.textPrimaryOf(context)),
+      autofillHints: autofillHints,
+      textInputAction: textInputAction,
+      onFieldSubmitted: onFieldSubmitted,
+      style: TextStyle(color: AppTheme.textPrimaryOf(context)),
       validator: validator,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       decoration: InputDecoration(
@@ -778,18 +810,28 @@ class _FormField extends StatelessWidget {
 }
 
 // ─── Password Field ───────────────────────────────────────────────────────────
+// Added focusNode, autofillHints, textInputAction, onFieldSubmitted.
+// Everything else identical to original.
 class _PasswordField extends StatelessWidget {
   final TextEditingController controller;
+  final FocusNode focusNode;
   final String label;
   final bool obscure;
   final VoidCallback onToggle;
+  final List<String>? autofillHints;
+  final TextInputAction textInputAction;
+  final ValueChanged<String>? onFieldSubmitted;
   final String? Function(String?) validator;
 
   const _PasswordField({
     required this.controller,
+    required this.focusNode,
     required this.label,
     required this.obscure,
     required this.onToggle,
+    this.autofillHints,
+    this.textInputAction = TextInputAction.done,
+    this.onFieldSubmitted,
     required this.validator,
   });
 
@@ -797,8 +839,12 @@ class _PasswordField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
+      focusNode: focusNode,
       obscureText: obscure,
-      style:  TextStyle(color: AppTheme.textPrimaryOf(context)),
+      autofillHints: autofillHints,
+      textInputAction: textInputAction,
+      onFieldSubmitted: onFieldSubmitted,
+      style: TextStyle(color: AppTheme.textPrimaryOf(context)),
       validator: validator,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       decoration: InputDecoration(
@@ -806,7 +852,9 @@ class _PasswordField extends StatelessWidget {
         prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
         suffixIcon: IconButton(
           icon: Icon(
-            obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            obscure
+                ? Icons.visibility_off_outlined
+                : Icons.visibility_outlined,
             size: 20,
             color: AppTheme.textSecondaryOf(context),
           ),
@@ -818,6 +866,7 @@ class _PasswordField extends StatelessWidget {
 }
 
 // ─── Password Strength Bar ────────────────────────────────────────────────────
+// Completely untouched.
 class _PasswordStrengthBar extends StatefulWidget {
   final TextEditingController controller;
   const _PasswordStrengthBar({required this.controller});
@@ -871,7 +920,8 @@ class _PasswordStrengthBarState extends State<_PasswordStrengthBar> {
           children: [
             Text('Password Strength',
                 style: GoogleFonts.spaceGrotesk(
-                    fontSize: 12, color: AppTheme.textSecondaryOf(context))),
+                    fontSize: 12,
+                    color: AppTheme.textSecondaryOf(context))),
             Text(_label,
                 style: GoogleFonts.spaceGrotesk(
                     fontSize: 12,
@@ -902,6 +952,7 @@ class _PasswordStrengthBarState extends State<_PasswordStrengthBar> {
 }
 
 // ─── Google Button ────────────────────────────────────────────────────────────
+// Completely untouched.
 class _GoogleButton extends StatelessWidget {
   final VoidCallback onPressed;
   final bool isLoading;
@@ -915,18 +966,18 @@ class _GoogleButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: isLoading ? null : onPressed,
         style: OutlinedButton.styleFrom(
-          side:  BorderSide(color: AppTheme.borderOf(context)),
+          side: BorderSide(color: AppTheme.borderOf(context)),
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14)),
           backgroundColor: AppTheme.surfaceOf(context),
         ),
         child: isLoading
             ? const SizedBox(
-            width: 22, height: 22,
+            width: 22,
+            height: 22,
             child: CircularProgressIndicator(
                 color: AppTheme.accent, strokeWidth: 2.5))
             : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          // Google G coloured icon
           _GoogleG(),
           const SizedBox(width: 12),
           Text('Continue with Google',
@@ -965,29 +1016,24 @@ class _GooglePainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = size.width * 0.18
         ..strokeCap = StrokeCap.butt;
-      canvas.drawArc(Rect.fromCircle(center: Offset(cx, cy), radius: r * 0.72),
-          start, sweep, false, paint);
+      canvas.drawArc(
+          Rect.fromCircle(center: Offset(cx, cy), radius: r * 0.72),
+          start,
+          sweep,
+          false,
+          paint);
     }
 
-    // Blue arc (right)
     arc(-0.52, 1.57, const Color(0xFF4285F4));
-    // Red arc (top)
     arc(1.05, 1.57, const Color(0xFFEA4335));
-    // Yellow arc (bottom-left)
     arc(2.62, 1.05, const Color(0xFFFBBC05));
-    // Green arc (bottom-right to right)
     arc(3.67, 0.82, const Color(0xFF34A853));
 
-    // Horizontal bar for the "G"
     final barPaint = Paint()
       ..color = const Color(0xFF4285F4)
       ..strokeWidth = size.width * 0.18
       ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(cx, cy),
-      Offset(cx + r * 0.72, cy),
-      barPaint,
-    );
+    canvas.drawLine(Offset(cx, cy), Offset(cx + r * 0.72, cy), barPaint);
   }
 
   @override
@@ -1003,7 +1049,8 @@ class _Orb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: size, height: size,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: color,
