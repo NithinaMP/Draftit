@@ -6,6 +6,14 @@
 
     <!-- Microphone -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Camera — for Snap a Note -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
 
 
     <!-- Storage (needed on Android < 10 for audio files) -->
