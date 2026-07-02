@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/auth_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_widgets.dart';
@@ -16,6 +17,9 @@ class _LoginScreenState extends State<LoginScreen>
     with TickerProviderStateMixin {
   // Mode: 'login' | 'register'
   String _mode = 'login';
+
+  String? _savedEmail;        // loaded from SharedPreferences on init
+  bool _showSuggestion = false; // controls whether the card shows
 
   // Controllers
   final _nameCtrl      = TextEditingController();
@@ -53,6 +57,16 @@ class _LoginScreenState extends State<LoginScreen>
         vsync: this, duration: const Duration(milliseconds: 500));
     _shakeAnim = Tween<double>(begin: 0, end: 1).animate(
         CurvedAnimation(parent: _shakeCtrl, curve: Curves.elasticIn));
+
+
+    _loadSavedEmail();
+
+// Hide suggestion when user starts typing manually
+    _emailCtrl.addListener(() {
+      if (_showSuggestion && _emailCtrl.text != _savedEmail) {
+        setState(() => _showSuggestion = false);
+      }
+    });
   }
 
   @override
@@ -194,6 +208,23 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
+
+  Future<void> _loadSavedEmail() async {
+    final prefs = await SharedPreferences.getInstance();
+    final email = prefs.getString('last_used_email');
+    if (email != null && email.isNotEmpty && mounted) {
+      setState(() {
+        _savedEmail = email;
+        _showSuggestion = true;
+      });
+    }
+  }
+
+  Future<void> _saveEmail(String email) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('last_used_email', email);
+  }
+
   Future<void> _handleSubmit() async {
     if (!_formKey.currentState!.validate()) {
       _shakeCtrl.forward(from: 0);
@@ -216,9 +247,14 @@ class _LoginScreenState extends State<LoginScreen>
       );
     }
 
-    if (!success && mounted) {
+    if (success) {
+      await _saveEmail(_emailCtrl.text.trim());
+    } else if (mounted) {
       _shakeCtrl.forward(from: 0);
     }
+    // if (!success && mounted) {
+    //   _shakeCtrl.forward(from: 0);
+    // }
   }
 
   Future<void> _handleGoogle() async {
@@ -413,6 +449,56 @@ class _LoginScreenState extends State<LoginScreen>
                                     return null;
                                   },
                                 ),
+
+                                // Email suggestion card
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 250),
+                                  curve: Curves.easeOut,
+                                  child: _showSuggestion && _savedEmail != null && _mode == 'login'
+                                      ? GestureDetector(
+                                    onTap: () {
+                                      _emailCtrl.text = _savedEmail!;
+                                      _emailCtrl.selection = TextSelection.fromPosition(
+                                        TextPosition(offset: _savedEmail!.length),
+                                      );
+                                      setState(() => _showSuggestion = false);
+                                    },
+                                    child: Container(
+                                      margin: const EdgeInsets.only(top: 8),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 14, vertical: 12),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.surfaceOf(context),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                            color: AppTheme.accent.withOpacity(0.35)),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.history_rounded,
+                                              size: 16,
+                                              color: AppTheme.accentLight),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              _savedEmail!,
+                                              style: GoogleFonts.dmSans(
+                                                fontSize: 14,
+                                                color: AppTheme.textPrimaryOf(context),
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ),
+                                          Icon(Icons.arrow_forward_ios_rounded,
+                                              size: 13,
+                                              color: AppTheme.textSecondaryOf(context)),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                      : const SizedBox.shrink(),
+                                ),
+
                                 const SizedBox(height: 16),
 
                                 // Password
