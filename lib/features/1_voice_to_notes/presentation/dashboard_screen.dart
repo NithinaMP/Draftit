@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../../core/services/onboarding_service.dart';
 import '../../../core/widgets/tooltip_overlay.dart';
+import '../../4_snap_notes/presentation/snap_note_screen.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/lectures_provider.dart';
 import '../data/models/lecture_model.dart';
@@ -169,7 +170,17 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
             ),
           ),
-        ],
+          // ── Snap a Note — small secondary button, sits above the main FAB ──
+          Positioned(
+            bottom: 110,
+            right: 24,
+            child: _SnapFAB(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SnapNoteScreen()),
+              ),
+            ),
+          ),        ],
       ),
     );
   }
@@ -721,7 +732,69 @@ class _RecordFABState extends State<_RecordFAB>
   }
 }
 
+// ─── Snap FAB ───────────────────────────────────────────────────────────────
 
+class _SnapFAB extends StatefulWidget {
+  final VoidCallback onPressed;
+  const _SnapFAB({required this.onPressed});
+
+  @override
+  State<_SnapFAB> createState() => _SnapFABState();
+}
+
+class _SnapFABState extends State<_SnapFAB>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+    _pulse = Tween<double>(begin: 1.0, end: 1.08).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _pulse,
+      child: GestureDetector(
+        onTap: widget.onPressed,
+        child: Container(
+          width: 64, height: 64,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppTheme.accent, Color(0xFF9D40FF)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.accent.withOpacity(0.45),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: const Icon(Icons.document_scanner_rounded,
+              color: Colors.white, size: 28),
+        ),
+      ),
+    );
+  }
+}
 
 
 
