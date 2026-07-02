@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 // import '../../auth/providers/auth_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
@@ -81,6 +82,28 @@ class SettingsScreen extends StatelessWidget {
                       color: AppTheme.error,
                       onTap: () => _confirmDelete(context, auth),
                     ),
+                    _Divider(),
+
+                    _ActionTile(
+                      icon: Icons.description_outlined,
+                      label: 'Terms of Service',
+                      color: AppTheme.accent,
+                      onTap: () => launchUrl(
+                        Uri.parse('https://draftit-ai.web.app/terms.html'),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    ),
+                    _Divider(),
+                    _ActionTile(
+                      icon: Icons.privacy_tip_outlined,
+                      label: 'Privacy Policy',
+                      color: AppTheme.accent,
+                      onTap: () => launchUrl(
+                        Uri.parse('https://draftit-ai.web.app/privacy.html'),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    ),
+
                   ]),
                 ),
 
