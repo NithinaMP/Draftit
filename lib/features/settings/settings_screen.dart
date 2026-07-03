@@ -82,27 +82,7 @@ class SettingsScreen extends StatelessWidget {
                       color: AppTheme.error,
                       onTap: () => _confirmDelete(context, auth),
                     ),
-                    _Divider(),
 
-                    _ActionTile(
-                      icon: Icons.description_outlined,
-                      label: 'Terms of Service',
-                      color: AppTheme.accent,
-                      onTap: () => launchUrl(
-                        Uri.parse('https://draftit-ai.web.app/terms.html'),
-                        mode: LaunchMode.externalApplication,
-                      ),
-                    ),
-                    _Divider(),
-                    _ActionTile(
-                      icon: Icons.privacy_tip_outlined,
-                      label: 'Privacy Policy',
-                      color: AppTheme.accent,
-                      onTap: () => launchUrl(
-                        Uri.parse('https://draftit-ai.web.app/privacy.html'),
-                        mode: LaunchMode.externalApplication,
-                      ),
-                    ),
 
                   ]),
                 ),
@@ -121,6 +101,26 @@ class SettingsScreen extends StatelessWidget {
                     _Divider(),
                     _InfoTile(icon: Icons.rocket_launch_outlined,
                         label: 'Powered by', value: 'DraftIt AI'),
+                    _Divider(),
+
+                    // REPLACE with:
+                    _NavTile(
+                      icon: Icons.description_outlined,
+                      label: 'Terms of Service',
+                      onTap: () => launchUrl(
+                        Uri.parse('https://draftit-ai.web.app/terms.html'),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    ),
+                    _Divider(),
+                    _NavTile(
+                      icon: Icons.privacy_tip_outlined,
+                      label: 'Privacy Policy',
+                      onTap: () => launchUrl(
+                        Uri.parse('https://draftit-ai.web.app/privacy.html'),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    ),
                   ]),
                 ),
 
@@ -132,6 +132,8 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+
+
 
 
 
@@ -839,6 +841,46 @@ class _Divider extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Divider(color: AppTheme.borderOf(context), height: 1),
+    );
+  }
+}
+
+
+// ─── Nav Tile (clean link row — for Terms, Privacy, etc) ─────────────────────
+class _NavTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _NavTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        child: Row(children: [
+          Icon(icon,
+              color: AppTheme.accent, size: 20),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              label,
+              style: GoogleFonts.spaceGrotesk(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.textPrimaryOf(context),
+              ),
+            ),
+          ),
+          Icon(Icons.arrow_forward_ios_rounded,
+              color: AppTheme.textSecondaryOf(context), size: 14),
+        ]),
+      ),
     );
   }
 }

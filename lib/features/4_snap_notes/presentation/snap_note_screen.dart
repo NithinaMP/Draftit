@@ -29,6 +29,8 @@ class _SnapNoteScreenState extends State<SnapNoteScreen> {
   String? _errorMessage;
   SnapUsageStatus? _usage;
   bool _saving = false;
+  bool _isPickingImage = false; // prevents double-tap race condition
+
 
   @override
   void initState() {
@@ -41,23 +43,56 @@ class _SnapNoteScreenState extends State<SnapNoteScreen> {
     if (mounted) setState(() => _usage = status);
   }
 
+
+
+  // Future<void> _pickImage(ImageSource source) async {
+  //   final status = await SnapUsageService.getStatus();
+  //   if (!status.canSnap) {
+  //     if (mounted) setState(() => _usage = status);
+  //     return;
+  //   }
+  //
+  //   final picker = ImagePicker();
+  //   final picked = await picker.pickImage(source: source, imageQuality: 90);
+  //   if (picked == null) return;
+  //
+  //   setState(() {
+  //     _imageFile = File(picked.path);
+  //     _stage = _SnapStage.processing;
+  //   });
+  //
+  //   await _processImage();
+  // }
   Future<void> _pickImage(ImageSource source) async {
-    final status = await SnapUsageService.getStatus();
-    if (!status.canSnap) {
-      if (mounted) setState(() => _usage = status);
-      return;
+    if (_isPickingImage) return; // prevent double taps
+    _isPickingImage = true;
+
+    try {
+      final status = await SnapUsageService.getStatus();
+
+      if (!status.canSnap) {
+        if (mounted) setState(() => _usage = status);
+        return;
+      }
+
+      final picker = ImagePicker();
+
+      final picked = await picker.pickImage(
+        source: source,
+        imageQuality: 90,
+      );
+
+      if (picked == null) return;
+
+      setState(() {
+        _imageFile = File(picked.path);
+        _stage = _SnapStage.processing;
+      });
+
+      await _processImage();
+    } finally {
+      _isPickingImage = false;
     }
-
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: source, imageQuality: 90);
-    if (picked == null) return;
-
-    setState(() {
-      _imageFile = File(picked.path);
-      _stage = _SnapStage.processing;
-    });
-
-    await _processImage();
   }
 
   Future<void> _processImage() async {

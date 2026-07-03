@@ -875,17 +875,37 @@ class _PasswordStrengthBar extends StatefulWidget {
   State<_PasswordStrengthBar> createState() => _PasswordStrengthBarState();
 }
 
+// class _PasswordStrengthBarState extends State<_PasswordStrengthBar> {
+//   String _password = '';
+//
+//   @override
+//   void initState() {
+//     super.initState();
+//     widget.controller.addListener(() {
+//       setState(() => _password = widget.controller.text);
+//     });
+//   }
+
 class _PasswordStrengthBarState extends State<_PasswordStrengthBar> {
   String _password = '';
+
+  void _onChanged() {
+    if (mounted) {
+      setState(() => _password = widget.controller.text);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    widget.controller.addListener(() {
-      setState(() => _password = widget.controller.text);
-    });
+    widget.controller.addListener(_onChanged);
   }
 
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onChanged);
+    super.dispose();
+  }
   int get _strength {
     if (_password.isEmpty) return 0;
     int score = 0;
