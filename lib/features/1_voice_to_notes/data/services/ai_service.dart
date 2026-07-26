@@ -70,9 +70,7 @@ $transcript
       userMessage: userMessage,
       maxTokens: 3000,
     );
-    debugPrint("========== RAW AI RESPONSE ==========");
-    debugPrint(raw);
-    debugPrint("=====================================");
+
 
     final cleaned = raw
         .replaceAll('```json', '')

@@ -49,7 +49,6 @@ class NotesGenerationProvider extends ChangeNotifier {
       }
 
       final Uint8List audioBytes = await file.readAsBytes();
-      debugPrint('📁 Audio file size: ${audioBytes.length} bytes');
 
       // Reject if file is too small — less than ~3 seconds of audio
       // 16kHz AAC at 128kbps ≈ 16000 bytes/sec minimum
@@ -58,7 +57,6 @@ class NotesGenerationProvider extends ChangeNotifier {
       }
 
       final transcript = await _aiService.transcribeAudio(audioBytes);
-      debugPrint('📜 Transcript: $transcript');
 
       if (transcript.trim().isEmpty) {
         throw Exception('NO_SPEECH: No speech detected in recording');
