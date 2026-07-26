@@ -37,7 +37,7 @@ class PdfTextExtractor {
           }
         } catch (e) {
           debugPrint(
-            '❌ Failed extracting page ${i + 1}: $e',
+            ' Failed extracting page ${i + 1}: $e',
           );
         }
       }

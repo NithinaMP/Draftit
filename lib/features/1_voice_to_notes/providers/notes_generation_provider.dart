@@ -49,6 +49,7 @@ class NotesGenerationProvider extends ChangeNotifier {
       }
 
       final Uint8List audioBytes = await file.readAsBytes();
+      debugPrint('📁 Audio file size: ${audioBytes.length} bytes');
 
       // Reject if file is too small — less than ~3 seconds of audio
       // 16kHz AAC at 128kbps ≈ 16000 bytes/sec minimum
@@ -57,6 +58,7 @@ class NotesGenerationProvider extends ChangeNotifier {
       }
 
       final transcript = await _aiService.transcribeAudio(audioBytes);
+      debugPrint('📜 Transcript: $transcript');
 
       if (transcript.trim().isEmpty) {
         throw Exception('NO_SPEECH: No speech detected in recording');
@@ -76,13 +78,14 @@ class NotesGenerationProvider extends ChangeNotifier {
         keyPoints: _list(structured['key_points']),
         extractedSkills: _list(structured['extracted_skills']),
         createdAt: DateTime.now(),
+        detailedNotes: _str(structured['detailed_notes'], ''),
       );
 
       await _repository.saveLecture(lecture);
       _lastLecture = lecture;
       _setStatus(NotesStatus.done);
-
     } catch (e) {
+      debugPrint(' processAudio failed: $e');
       _errorMessage = _friendlyMessage(e.toString());
       _setStatus(NotesStatus.error);
     }
@@ -103,40 +106,43 @@ class NotesGenerationProvider extends ChangeNotifier {
 
   String _friendlyMessage(String raw) {
     if (raw.contains('AUTH_ERROR')) {
-      return '❌ API Key Error\n\nOpen your .env file and set:\nGROQ_API_KEY=gsk_yourkey\n\nGet a free key at console.groq.com';
+      return 'Unable to connect to the AI service. Please try again later.';
     }
+
     if (raw.contains('RATE_LIMIT')) {
-      return '⏱ Too many requests\n\nWait 1 minute and try again.';
+      return 'You have reached the request limit. Please wait a minute and try again.';
     }
+
     if (raw.contains('TIMEOUT')) {
-      return '⏰ Request timed out\n\nCheck your internet and try again.';
+      return 'The request timed out. Please check your internet connection and try again.';
     }
+
     if (raw.contains('NO_SPEECH')) {
-      return '🎤 No speech detected\n\nSpeak clearly and try again.';
+      return 'No speech was detected. Please speak clearly and try again.';
     }
+
     if (raw.contains('TOO_SHORT')) {
-      return '⏱ Recording too short\n\nPlease speak for at least 3 seconds and try again.';
+      return 'The recording is too short. Please record for at least 3 seconds and try again.';
     }
+
     if (raw.contains('AUDIO_FILE_MISSING') || raw.contains('AUDIO_EMPTY')) {
-      return '🎙 Recording error\n\nThe audio was not saved. Try recording again.';
+      return 'We couldn\'t access the recording. Please record again and try once more.';
     }
+
     if (raw.contains('JSON_PARSE_ERROR')) {
-      return '🤖 AI response error\n\nTry recording again.';
+      return 'We couldn\'t generate notes from this recording. Please try again.';
     }
-    // if (raw.contains('NETWORK_ERROR') || raw.contains('SERVICE_DOWN')) {
-    //   return '🌐 Cannot reach Groq servers\n\nCheck your internet connection and try again.';
-    // }
-    // return '❌ Error: $raw';
+
     if (raw.contains('NETWORK_ERROR')) {
-      return '🌐 No internet connection\n\nPlease check your network and try again.';
+      return 'No internet connection. Please check your network and try again.';
     }
+
     if (raw.contains('SERVICE_DOWN')) {
-      return '⚠️ AI service temporarily unavailable\n\nGroq servers are down. Please try again in a few minutes.';
+      return 'The AI service is temporarily unavailable. Please try again later.';
     }
-    return 'Something went wrong\n\nPlease try again.';
 
+    return 'Something went wrong while generating your notes. Please try again.';
   }
-
   void _setStatus(NotesStatus s) {
     _status = s;
     notifyListeners();

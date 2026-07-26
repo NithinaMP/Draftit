@@ -8,6 +8,9 @@ class SnapNoteResult {
   final List<String> keyTerms;
   final List<String> extractedSkills;
   final double confidence;
+  // NEW — full-depth study notes, matching Voice-to-Notes pipeline.
+  // Preserves formulas (LaTeX), worked examples, and tips/tricks.
+  final String detailedNotes;
 
   const SnapNoteResult({
     required this.title,
@@ -16,6 +19,7 @@ class SnapNoteResult {
     required this.keyTerms,
     required this.extractedSkills,
     required this.confidence,
+    this.detailedNotes = '',
   });
 
   factory SnapNoteResult.fromJson(Map<String, dynamic> json) {
@@ -37,6 +41,7 @@ class SnapNoteResult {
           [],
       confidence:
       (json['confidence'] as num?)?.toDouble().clamp(0.0, 1.0) ?? 0.7,
+      detailedNotes: (json['detailed_notes'] as String?) ?? '',
     );
   }
 

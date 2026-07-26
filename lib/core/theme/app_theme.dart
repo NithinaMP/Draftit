@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -128,7 +129,7 @@ class AppTheme {
         hintStyle: GoogleFonts.dmSans(color: label),
       );
 
-  static CardTheme _card(Color color, Color border) => CardTheme(
+  static CardThemeData _card(Color color, Color border) => CardThemeData(
     color: color,
     elevation: 0,
     shape: RoundedRectangleBorder(

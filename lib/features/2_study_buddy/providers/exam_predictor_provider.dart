@@ -172,11 +172,26 @@ class ExamPredictorProvider extends ChangeNotifier {
   }
 
   String _friendlyError(String raw) {
-    if (raw.contains('AUTH_ERROR'))    return '❌ API key error. Check your .env file.';
-    if (raw.contains('RATE_LIMIT'))    return '⏱ Too many requests. Wait 1 minute.';
-    if (raw.contains('TIMEOUT'))       return '⏰ Request timed out. Try again.';
-    if (raw.contains('NETWORK_ERROR')) return '🌐 No internet connection. Try again.';
-    if (raw.contains('SERVICE_DOWN'))  return '⚠️ AI service temporarily unavailable.';
-    return '❌ Something went wrong. Please try again.';
+    if (raw.contains('AUTH_ERROR')) {
+      return 'Unable to connect to the AI service. Please try again later.';
+    }
+
+    if (raw.contains('RATE_LIMIT')) {
+      return 'You have reached the request limit. Please wait a minute and try again.';
+    }
+
+    if (raw.contains('TIMEOUT')) {
+      return 'The request took too long. Please check your connection and try again.';
+    }
+
+    if (raw.contains('NETWORK_ERROR')) {
+      return 'No internet connection. Please check your network and try again.';
+    }
+
+    if (raw.contains('SERVICE_DOWN')) {
+      return 'The AI service is temporarily unavailable. Please try again later.';
+    }
+
+    return 'Something went wrong while generating your notes. Please try again.';
   }
 }

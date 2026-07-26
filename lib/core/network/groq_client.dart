@@ -68,12 +68,24 @@ class GroqClient {
     try {
       final response = await _dio.post(
         '/chat/completions',
+        // data: {
+        //   'model': AppConstants.textModel,
+        //   'messages': [
+        //     {'role': 'system', 'content': systemPrompt},
+        //     {'role': 'user',   'content': userMessage},
+        //   ],
+        //   'max_tokens': maxTokens,
+        //   'temperature': temperature,
+        // },
         data: {
           'model': AppConstants.textModel,
           'messages': [
             {'role': 'system', 'content': systemPrompt},
-            {'role': 'user',   'content': userMessage},
+            {'role': 'user', 'content': userMessage},
           ],
+          'response_format': {
+            'type': 'json_object',
+          },
           'max_tokens': maxTokens,
           'temperature': temperature,
         },

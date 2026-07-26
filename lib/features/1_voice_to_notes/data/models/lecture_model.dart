@@ -27,7 +27,13 @@ class LectureModel extends HiveObject {
   final DateTime createdAt;
 
   @HiveField(7)
-  bool skillsMastered; // Phase 2 will use this
+  bool skillsMastered;
+
+  // NEW — full-depth study notes: preserves formulas (LaTeX $...$/$$...$$),
+  // worked examples, definitions, and any tips/tricks mentioned in the
+  // lecture. Empty string for records created before this field existed.
+  @HiveField(8)
+  final String detailedNotes;
 
   LectureModel({
     required this.id,
@@ -38,6 +44,7 @@ class LectureModel extends HiveObject {
     required this.extractedSkills,
     required this.createdAt,
     this.skillsMastered = false,
+    this.detailedNotes = '',
   });
 
   // ── Firestore serialization ────────────────────────────────────────────────
@@ -50,6 +57,7 @@ class LectureModel extends HiveObject {
     'extracted_skills': extractedSkills,
     'created_at': Timestamp.fromDate(createdAt),
     'skills_mastered': skillsMastered,
+    'detailed_notes': detailedNotes,
   };
 
   factory LectureModel.fromFirestore(DocumentSnapshot doc) {
@@ -63,17 +71,20 @@ class LectureModel extends HiveObject {
       extractedSkills: List<String>.from(data['extracted_skills'] ?? []),
       createdAt: (data['created_at'] as Timestamp).toDate(),
       skillsMastered: data['skills_mastered'] ?? false,
+      detailedNotes: data['detailed_notes'] as String? ?? '',
     );
   }
 
-  LectureModel copyWith({bool? skillsMastered}) => LectureModel(
-    id: id,
-    title: title,
-    rawTranscript: rawTranscript,
-    summary: summary,
-    keyPoints: keyPoints,
-    extractedSkills: extractedSkills,
-    createdAt: createdAt,
-    skillsMastered: skillsMastered ?? this.skillsMastered,
-  );
+  LectureModel copyWith({bool? skillsMastered, String? detailedNotes}) =>
+      LectureModel(
+        id: id,
+        title: title,
+        rawTranscript: rawTranscript,
+        summary: summary,
+        keyPoints: keyPoints,
+        extractedSkills: extractedSkills,
+        createdAt: createdAt,
+        skillsMastered: skillsMastered ?? this.skillsMastered,
+        detailedNotes: detailedNotes ?? this.detailedNotes,
+      );
 }

@@ -25,7 +25,7 @@ enum SnapNoteErrorType {
 
 class SnapNoteService {
   static const _prompt = '''
-You are an expert academic note organizer for university students.
+You are an expert academic note organizer and subject-matter tutor.
 
 Analyze this handwritten notebook image carefully.
 
@@ -47,22 +47,48 @@ Your task:
   ],
   "keyTerms": ["term1", "term2"],
   "extractedSkills": ["skill1", "skill2"],
-  "confidence": 0.0
+  "confidence": 0.0,
+  "detailed_notes": "THIS IS THE MOST IMPORTANT FIELD. See rules below."
 }
 
-Rules:
+Rules for "detailed_notes" (critical — read carefully):
+- Write complete, in-depth study notes a student could learn the ENTIRE
+  page from, without needing to see the original photo again.
+- First silently determine if this page is STEM/technical (math, physics,
+  chemistry, engineering, etc.) or conceptual (history, business, etc.),
+  and adapt structure accordingly.
+- For STEM pages: preserve EVERY formula, equation, and numeric example
+  exactly as written. Write all formulas using LaTeX notation — inline
+  math as \$formula\$ and important standalone equations as \$\$formula\$\$
+  on their own line. Never simplify or drop a formula.
+- For conceptual pages: preserve exact definitions, dates, names, and
+  structured points, organized under clear subheadings.
+- If — and ONLY if — the page shows a shortcut, memory trick, mnemonic,
+  or faster solving method, include a "### Tips & Tricks" subsection with
+  it verbatim. Do NOT invent tips that are not actually on the page.
+- Structure with "## " subheadings matching the page's natural flow.
+  Use "- " for bullet lists where natural.
+- Write in full, clear sentences — professionally typed notes, not a
+  compressed summary. Longer is correct; do not artificially shorten.
+
+Other rules:
 - Return ONLY valid JSON. No markdown fences. No explanation before or after.
 - "confidence" is your honest 0.0-1.0 estimate of transcription accuracy.
-- If the image is NOT a notebook/handwritten notes page (e.g. random photo, blank page, or unreadable),
-  return exactly: {"error": "not_a_notebook"}
-- "extractedSkills" should be technical/academic skills evident from the content (e.g. "data structures", "thermodynamics"), not generic words.
+- If the image is NOT a notebook/handwritten notes page (e.g. random photo,
+  blank page, or unreadable), return exactly: {"error": "not_a_notebook"}
+- "extractedSkills" should be technical/academic skills evident from the
+  content (e.g. "data structures", "thermodynamics"), not generic words.
 ''';
 
-  /// Compresses the image client-side before sending — keeps requests small,
-  /// fast, and well under Gemini's 20MB inline-data limit.
+  /// Compresses the image client-side before sending. Uses a higher
+  /// resolution and quality than before — dense handwritten formulas and
+  /// small text need more pixels to stay legible after compression, which
+  /// was the root cause of "clearer photo" false-rejections. Also applies
+  /// EXIF orientation correction so photos taken in portrait/landscape are
+  /// never accidentally sent sideways.
   static Future<Uint8List> _compressImage(File file) async {
     final bytes = await file.readAsBytes();
-    final decoded = img.decodeImage(bytes);
+    var decoded = img.decodeImage(bytes);
     if (decoded == null) {
       throw const SnapNoteException(
         'Could not read this image. Try a different photo.',
@@ -70,8 +96,15 @@ Rules:
       );
     }
 
-    // Resize so the longest side is maxImageDimension — keeps text legible
-    // while shrinking file size dramatically.
+    // FIX: Correct EXIF rotation. Phone cameras often store a rotation
+    // TAG rather than physically rotating pixels — without this, a
+    // perfectly sharp photo can be sent sideways/upside-down, which
+    // looks "unclear" to the AI even though it looks fine in the gallery.
+    decoded = img.bakeOrientation(decoded);
+
+    // FIX: Resize using the higher AppConstants.maxImageDimension —
+    // dense formula/handwriting text needs more resolution than general
+    // photos to stay legible after JPEG compression.
     final resized = decoded.width > decoded.height
         ? img.copyResize(decoded, width: AppConstants.maxImageDimension)
         : img.copyResize(decoded, height: AppConstants.maxImageDimension);
@@ -81,7 +114,9 @@ Rules:
     );
   }
 
-  /// Sends the image to Gemini 2.0 Flash and returns a structured [SnapNoteResult].
+  /// Sends the image to Gemini and returns a structured [SnapNoteResult].
+  /// Tries the primary model first; automatically retries with the
+  /// fallback model on a 429 rate-limit response.
   static Future<SnapNoteResult> transcribeImage(File imageFile) async {
     if (!AppConstants.isGeminiKeyValid) {
       throw const SnapNoteException(
@@ -92,11 +127,6 @@ Rules:
 
     final compressedBytes = await _compressImage(imageFile);
     final base64Image = base64Encode(compressedBytes);
-
-    final url = Uri.parse(
-      '${AppConstants.geminiBaseUrl}/${AppConstants.geminiVisionModel}:generateContent'
-          '?key=${AppConstants.geminiApiKey}',
-    );
 
     final body = jsonEncode({
       'contents': [
@@ -113,18 +143,28 @@ Rules:
         }
       ],
       'generationConfig': {
-        'temperature':
-        0.2, // low temp — we want faithful transcription, not creativity
-        'maxOutputTokens': 2048,
+        'temperature': 0.2,
+        'maxOutputTokens': 4096,
       },
     });
 
-    http.Response response;
-    try {
-      response = await http
+    Future<http.Response> sendRequest(String model) async {
+      final url = Uri.parse(
+        '${AppConstants.geminiBaseUrl}/$model:generateContent'
+            '?key=${AppConstants.geminiApiKey}',
+      );
+      return await http
           .post(url,
           headers: {'Content-Type': 'application/json'}, body: body)
           .timeout(const Duration(seconds: 30));
+    }
+
+    http.Response response;
+    try {
+      response = await sendRequest(AppConstants.geminiVisionModel);
+      if (response.statusCode == 429) {
+        response = await sendRequest(AppConstants.geminiVisionFallback);
+      }
     } catch (_) {
       throw const SnapNoteException(
         'Could not reach the server. Check your internet connection and try again.',
@@ -164,7 +204,6 @@ Rules:
       );
     }
 
-    // Strip accidental markdown fences just in case
     final cleaned = rawText
         .trim()
         .replaceAll(RegExp(r'^```json\s*', multiLine: true), '')

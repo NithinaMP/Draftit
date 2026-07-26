@@ -34,6 +34,8 @@ class AppConstants {
 
   // Stable GA vision model — NOT a "Preview" model, safe for production
   static const String geminiVisionModel = 'gemini-2.5-flash';
+  static const String geminiVisionFallback = 'gemini-3.5-flash-lite';   // ← ADD THIS LINE
+
   static const String geminiBaseUrl =
       'https://generativelanguage.googleapis.com/v1beta/models';
 

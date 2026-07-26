@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter_math_fork/flutter_math.dart';
 import '../data/models/lecture_model.dart';
 import '../data/repositories/lecture_repository.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -29,7 +30,7 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 2, vsync: this);
+    _tabCtrl = TabController(length: 3, vsync: this);
     _loadLecture();
   }
 
@@ -77,7 +78,8 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
               child: TabBarView(
                 controller: _tabCtrl,
                 children: [
-                  _buildNotesTab(lecture),
+                  _buildOverviewTab(lecture),
+                  _buildStudyNotesTab(lecture),
                   _buildSkillsTab(lecture),
                 ],
               ),
@@ -97,14 +99,13 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
           Row(
             children: [
               IconButton(
-                icon:  Icon(Icons.arrow_back_ios_new_rounded,
+                icon: Icon(Icons.arrow_back_ios_new_rounded,
                     color: AppTheme.textPrimaryOf(context)),
                 onPressed: () => Navigator.pop(context),
               ),
               const Spacer(),
-              // Copy button
               IconButton(
-                icon:  Icon(Icons.copy_rounded,
+                icon: Icon(Icons.copy_rounded,
                     color: AppTheme.textSecondaryOf(context), size: 20),
                 tooltip: 'Copy notes',
                 onPressed: () => _copyNotes(lecture),
@@ -128,7 +129,7 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                     Icon(Icons.calendar_today_outlined,
+                    Icon(Icons.calendar_today_outlined,
                         size: 13, color: AppTheme.textSecondaryOf(context)),
                     const SizedBox(width: 5),
                     Text(
@@ -179,24 +180,25 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
         labelColor: Colors.white,
         unselectedLabelColor: AppTheme.textSecondaryOf(context),
         labelStyle: GoogleFonts.spaceGrotesk(
-          fontSize: 14,
+          fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
         tabs: const [
-          Tab(text: 'Notes'),
+          Tab(text: 'Overview'),
+          Tab(text: 'Study Notes'),
           Tab(text: 'Skills'),
         ],
       ),
     );
   }
 
-  Widget _buildNotesTab(LectureModel lecture) {
+  // ─── Overview Tab — quick summary + key points ──────────────────────────
+  Widget _buildOverviewTab(LectureModel lecture) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Summary card
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -252,7 +254,6 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
 
           const SizedBox(height: 24),
 
-          // Key points
           const SectionHeader(title: 'Key Points'),
           const SizedBox(height: 14),
           ...List.generate(lecture.keyPoints.length, (i) {
@@ -296,9 +297,41 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
             );
           }),
 
+          if (lecture.detailedNotes.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            GestureDetector(
+              onTap: () => _tabCtrl.animateTo(1),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF00C9FF).withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                      color: const Color(0xFF00C9FF).withOpacity(0.25)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.menu_book_rounded,
+                        color: Color(0xFF00C9FF), size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Full exam-ready study notes available →',
+                        style: GoogleFonts.spaceGrotesk(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF00C9FF),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+
           const SizedBox(height: 24),
 
-          // Collapsible raw transcript
           GestureDetector(
             onTap: () =>
                 setState(() => _transcriptExpanded = !_transcriptExpanded),
@@ -314,7 +347,7 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
                 children: [
                   Row(
                     children: [
-                       Icon(Icons.text_snippet_outlined,
+                      Icon(Icons.text_snippet_outlined,
                           color: AppTheme.textSecondaryOf(context), size: 18),
                       const SizedBox(width: 8),
                       Text(
@@ -336,7 +369,7 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
                   ),
                   if (_transcriptExpanded) ...[
                     const SizedBox(height: 12),
-                     Divider(color: AppTheme.borderOf(context)),
+                    Divider(color: AppTheme.borderOf(context)),
                     const SizedBox(height: 12),
                     Text(
                       lecture.rawTranscript,
@@ -358,13 +391,51 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
     );
   }
 
+  // ─── Study Notes Tab — the deep, exam-ready content with math ───────────
+  Widget _buildStudyNotesTab(LectureModel lecture) {
+    if (lecture.detailedNotes.trim().isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(40),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.menu_book_outlined,
+                  color: AppTheme.textSecondaryOf(context), size: 40),
+              const SizedBox(height: 16),
+              Text(
+                'No detailed study notes for this lecture',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimaryOf(context),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'This lecture was recorded before this feature was added.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: _DetailedNotesRenderer(text: lecture.detailedNotes),
+    );
+  }
+
   Widget _buildSkillsTab(LectureModel lecture) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Skills intro
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
@@ -378,7 +449,7 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    '${lecture.extractedSkills.length} skills identified from this lecture. These will power your career builder in Phase 3.',
+                    '${lecture.extractedSkills.length} skills identified from this lecture. These power your Career Architect profile.',
                     style: GoogleFonts.dmSans(
                       fontSize: 14,
                       color: AppTheme.textPrimaryOf(context),
@@ -389,16 +460,12 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
               ],
             ),
           ),
-
           const SizedBox(height: 24),
-
-          SectionHeader(
+          const SectionHeader(
             title: 'Extracted Skills',
             subtitle: 'Automatically detected from your lecture',
           ),
           const SizedBox(height: 16),
-
-          // Skills grid
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -410,32 +477,27 @@ class _NotesViewerScreenState extends State<NotesViewerScreen>
             ),
             itemCount: lecture.extractedSkills.length,
             itemBuilder: (context, i) {
-              return AnimatedOpacity(
-                opacity: 1.0,
-                duration: Duration(milliseconds: 200 + (i * 60)),
-                child: Container(
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surfaceOf(context),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.accent.withOpacity(0.3)),
-                  ),
-                  child: Text(
-                    lecture.extractedSkills[i],
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.spaceGrotesk(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.accentLight,
-                    ),
+              return Container(
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceOf(context),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.accent.withOpacity(0.3)),
+                ),
+                child: Text(
+                  lecture.extractedSkills[i],
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.spaceGrotesk(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.accentLight,
                   ),
                 ),
               );
             },
           ),
-
           const SizedBox(height: 40),
         ],
       ),
@@ -451,6 +513,9 @@ ${lecture.summary}
 KEY POINTS
 ${lecture.keyPoints.map((p) => '• $p').join('\n')}
 
+STUDY NOTES
+${lecture.detailedNotes}
+
 SKILLS
 ${lecture.extractedSkills.join(', ')}
 ''';
@@ -464,7 +529,7 @@ ${lecture.extractedSkills.join(', ')}
   }
 
   Widget _buildLoading() {
-    return  Scaffold(
+    return Scaffold(
       backgroundColor: AppTheme.bgOf(context),
       body: Center(
         child: CircularProgressIndicator(color: AppTheme.accent),
@@ -482,7 +547,7 @@ ${lecture.extractedSkills.join(', ')}
             const Icon(Icons.error_outline, color: AppTheme.error, size: 40),
             const SizedBox(height: 16),
             Text(msg ?? _error ?? 'Error',
-                style:  TextStyle(color: AppTheme.textSecondaryOf(context))),
+                style: TextStyle(color: AppTheme.textSecondaryOf(context))),
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () => Navigator.pop(context),
@@ -492,5 +557,209 @@ ${lecture.extractedSkills.join(', ')}
         ),
       ),
     );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  Detailed Notes Renderer — parses ## headings, - bullets, and LaTeX math
+//  ($inline$ / $$block$$) from the AI text. Any equation that fails to
+//  parse falls back to plain monospace text instead of crashing the screen.
+// ═══════════════════════════════════════════════════════════════════════════
+class _DetailedNotesRenderer extends StatelessWidget {
+  final String text;
+  const _DetailedNotesRenderer({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = text.split('\n');
+    final widgets = <Widget>[];
+
+    for (final rawLine in lines) {
+      final line = rawLine.trimRight();
+
+      if (line.trim().isEmpty) {
+        widgets.add(const SizedBox(height: 10));
+        continue;
+      }
+
+      // ## Heading
+      if (line.trim().startsWith('## ')) {
+        final isTips = line.toLowerCase().contains('tips') ||
+            line.toLowerCase().contains('trick');
+        widgets.add(Padding(
+          padding: const EdgeInsets.only(top: 18, bottom: 8),
+          child: Row(children: [
+            if (isTips)
+              const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: Text('💡', style: TextStyle(fontSize: 18)),
+              ),
+            Expanded(
+              child: Text(
+                line.replaceFirst(RegExp(r'^#+\s*'), ''),
+                style: GoogleFonts.spaceGrotesk(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: isTips ? AppTheme.amber : AppTheme.accentLight,
+                ),
+              ),
+            ),
+          ]),
+        ));
+        continue;
+      }
+
+      // - bullet
+      if (line.trim().startsWith('- ')) {
+        final content = line.trim().substring(2);
+        widgets.add(Padding(
+          padding: const EdgeInsets.only(bottom: 8, left: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 8, right: 8),
+                child: Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: AppTheme.accent,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+              Expanded(child: _MixedMathText(content)),
+            ],
+          ),
+        ));
+        continue;
+      }
+
+      // $$ block equation on its own line
+      final trimmed = line.trim();
+      if (trimmed.startsWith(r'$$') && trimmed.endsWith(r'$$') && trimmed.length > 4) {
+        final formula = trimmed.substring(2, trimmed.length - 2);
+        widgets.add(Container(
+          width: double.infinity,
+          margin: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceOf(context),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppTheme.accent.withOpacity(0.25)),
+          ),
+          alignment: Alignment.center,
+          child: _SafeMath(formula, fontSize: 18),
+        ));
+        continue;
+      }
+
+      // Regular paragraph — may still contain inline $...$ math
+      widgets.add(Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: _MixedMathText(line),
+      ));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: widgets,
+    );
+  }
+}
+
+/// Renders a line of text that may contain inline $...$ math segments,
+/// mixed with plain text, wrapped naturally.
+class _MixedMathText extends StatelessWidget {
+  final String line;
+  const _MixedMathText(this.line);
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = <InlineSpan>[];
+    final regex = RegExp(r'\$(.+?)\$');
+    int last = 0;
+
+    for (final match in regex.allMatches(line)) {
+      if (match.start > last) {
+        parts.add(TextSpan(
+          text: line.substring(last, match.start),
+          style: GoogleFonts.dmSans(
+            fontSize: 15,
+            color: AppTheme.textPrimaryOf(context),
+            height: 1.6,
+          ),
+        ));
+      }
+      parts.add(WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: _SafeMath(match.group(1) ?? '', fontSize: 15),
+        ),
+      ));
+      last = match.end;
+    }
+
+    if (last < line.length) {
+      parts.add(TextSpan(
+        text: line.substring(last),
+        style: GoogleFonts.dmSans(
+          fontSize: 15,
+          color: AppTheme.textPrimaryOf(context),
+          height: 1.6,
+        ),
+      ));
+    }
+
+    if (parts.isEmpty) {
+      parts.add(TextSpan(
+        text: line,
+        style: GoogleFonts.dmSans(
+          fontSize: 15,
+          color: AppTheme.textPrimaryOf(context),
+          height: 1.6,
+        ),
+      ));
+    }
+
+    return RichText(text: TextSpan(children: parts));
+  }
+}
+
+/// Wraps flutter_math_fork's Math.tex with a try-catch fallback.
+/// If the AI produces malformed LaTeX, this shows plain text instead
+/// of crashing the entire Notes Viewer screen.
+class _SafeMath extends StatelessWidget {
+  final String formula;
+  final double fontSize;
+  const _SafeMath(this.formula, {required this.fontSize});
+
+  @override
+  Widget build(BuildContext context) {
+    try {
+      return Math.tex(
+        formula,
+        textStyle: TextStyle(
+          fontSize: fontSize,
+          color: AppTheme.textPrimaryOf(context),
+        ),
+        onErrorFallback: (err) => Text(
+          formula,
+          style: GoogleFonts.robotoMono(
+            fontSize: fontSize - 1,
+            color: AppTheme.textPrimaryOf(context),
+          ),
+        ),
+      );
+    } catch (_) {
+      return Text(
+        formula,
+        style: GoogleFonts.robotoMono(
+          fontSize: fontSize - 1,
+          color: AppTheme.textPrimaryOf(context),
+        ),
+      );
+    }
   }
 }
