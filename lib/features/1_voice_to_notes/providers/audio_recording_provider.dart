@@ -5,7 +5,7 @@ import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
-enum RecordingState { idle, recording, stopping }
+enum RecordingState { idle, recording, paused, stopping }
 
 // Safeguard constants
 const _kMaxRecordingDuration = Duration(minutes: 50); // hard stop
@@ -35,8 +35,13 @@ class AudioRecordingProvider extends ChangeNotifier {
   String? get limitError => _limitError;
 
   bool get isRecording => _state == RecordingState.recording;
+  bool get isPaused    => _state == RecordingState.paused;
   bool get isStopping  => _state == RecordingState.stopping;
   bool get isIdle      => _state == RecordingState.idle;
+
+  // True whenever there's an active session (recording OR paused) —
+  // useful for the UI to know whether to show the waveform/timer/pause button.
+  bool get isSessionActive => isRecording || isPaused;
 
   // Progress toward limit (0.0 to 1.0) — used for UI progress bar
   double get durationProgress =>
@@ -65,7 +70,7 @@ class AudioRecordingProvider extends ChangeNotifier {
     await _recorder.start(
       const RecordConfig(
         encoder: AudioEncoder.aacLc,
-        bitRate: 128000,
+        bitRate: 32000,
         sampleRate: 16000,
       ),
       path: _currentFilePath!,
@@ -80,8 +85,28 @@ class AudioRecordingProvider extends ChangeNotifier {
     return true;
   }
 
+  /// Pauses recording. The underlying file keeps accumulating from where
+  /// it left off once resumed — this is a true pause, not a stop.
+  Future<void> pauseRecording() async {
+    if (_state != RecordingState.recording) return;
+    await _recorder.pause();
+    _timer?.cancel();
+    _state = RecordingState.paused;
+    notifyListeners();
+  }
+
+  /// Resumes a paused recording.
+  Future<void> resumeRecording() async {
+    if (_state != RecordingState.paused) return;
+    await _recorder.resume();
+    _state = RecordingState.recording;
+    _startTimer();
+    notifyListeners();
+  }
+
   /// Returns the file path, or null if an error occurred.
   /// Sets [limitError] if file is too large.
+  /// Works whether called from recording OR paused state.
   Future<String?> stopRecording() async {
     _state = RecordingState.stopping;
     notifyListeners();
@@ -141,10 +166,6 @@ class AudioRecordingProvider extends ChangeNotifier {
 
   Future<void> _autoStop() async {
     _timer?.cancel();
-    // _limitError =
-    // 'Recording automatically stopped at 50 minutes — the maximum length '
-    //     'for AI processing. Your recording has been saved.';
-
     _limitError =
     'Recording stopped automatically.\n\n'
         'Recordings are limited to 50 minutes per session to ensure '

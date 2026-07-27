@@ -64,7 +64,6 @@ void main() async {
   Hive.registerAdapter(JobApplicationAdapter());
 
   await AppInfo.init();
-  await OnboardingService.instance.init();
 
   runApp(const DraftItApp());
 }
@@ -131,6 +130,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
 
     if (uid != null && uid != _lastUid) {
       _lastUid = uid;
+      OnboardingService.instance.loadForUser(uid);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         context.read<LecturesProvider>().startListening();
@@ -141,7 +141,10 @@ class _AppBootstrapState extends State<AppBootstrap> {
       });
     }
 
-    if (uid == null) _lastUid = null;
+    if (uid == null) {
+      _lastUid = null;
+      OnboardingService.instance.clearForSignOut();
+    }
   }
 
   @override
@@ -156,13 +159,21 @@ class _AppBootstrapState extends State<AppBootstrap> {
 
     if (auth.user == null) return const LoginScreen();
 
-    if (!OnboardingService.instance.onboardingDone) {
-      return OnboardingScreen(
-        onDone: () => setState(() {}),
-      );
-    }
-
-    return const MainShell();
+    return AnimatedBuilder(
+      animation: OnboardingService.instance,
+      builder: (context, _) {
+        if (!OnboardingService.instance.isLoaded) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (!OnboardingService.instance.onboardingDone) {
+          return OnboardingScreen(
+            onDone: () => setState(() {}),
+          );
+        }
+        return const MainShell();
+      },
+    );
   }
-
 }

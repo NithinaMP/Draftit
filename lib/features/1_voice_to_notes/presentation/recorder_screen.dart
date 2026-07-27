@@ -45,6 +45,15 @@ class _RecorderScreenState extends State<RecorderScreen>
     super.dispose();
   }
 
+  Future<void> _handlePauseToggle(BuildContext context) async {
+    final recorder = context.read<AudioRecordingProvider>();
+    if (recorder.isRecording) {
+      await recorder.pauseRecording();
+    } else if (recorder.isPaused) {
+      await recorder.resumeRecording();
+    }
+  }
+
   Future<void> _handleRecordToggle(BuildContext context) async {
     final recorder = context.read<AudioRecordingProvider>();
     final generator = context.read<NotesGenerationProvider>();
@@ -57,8 +66,10 @@ class _RecorderScreenState extends State<RecorderScreen>
           backgroundColor: AppTheme.error,
         ));
       }
-    } else if (recorder.isRecording) {
+    } else if (recorder.isRecording || recorder.isPaused) {
       final path = await recorder.stopRecording();
+    // } else if (recorder.isRecording) {
+    //   final path = await recorder.stopRecording();
 
       // Safeguard 3 — file too large
       if (path == null && recorder.limitError != null) {
@@ -311,29 +322,32 @@ class _RecorderScreenState extends State<RecorderScreen>
           child: AnimatedBuilder(
             animation: _recBadgeCtrl,
             builder: (_, __) => Opacity(
-              opacity: recorder.isRecording ? _recBadgeCtrl.value : 0.0,
-              child: Container(
-                padding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+              opacity: recorder.isSessionActive
+                  ? (recorder.isPaused ? 1.0 : _recBadgeCtrl.value)
+                  : 0.0,
+              child:
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                 decoration: BoxDecoration(
-                  color: AppTheme.error.withOpacity(0.15),
+                  color: (recorder.isPaused ? AppTheme.amber : AppTheme.error).withOpacity(0.15),
                   borderRadius: BorderRadius.circular(20),
-                  border:
-                  Border.all(color: AppTheme.error.withOpacity(0.4)),
+                  border: Border.all(
+                      color: (recorder.isPaused ? AppTheme.amber : AppTheme.error).withOpacity(0.4)),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Container(
                     width: 7, height: 7,
-                    decoration: const BoxDecoration(
-                        color: AppTheme.error, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                        color: recorder.isPaused ? AppTheme.amber : AppTheme.error,
+                        shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 6),
-                  Text('RECORDING',
+                  Text(recorder.isPaused ? 'PAUSED' : 'RECORDING',
                       style: GoogleFonts.spaceGrotesk(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.5,
-                          color: AppTheme.error)),
+                          color: recorder.isPaused ? AppTheme.amber : AppTheme.error)),
                 ]),
               ),
             ),
@@ -343,19 +357,48 @@ class _RecorderScreenState extends State<RecorderScreen>
         const Spacer(flex: 2),
 
         // Record button
-        _RecordButton(
-          isRecording: recorder.isRecording,
-          isStopping: recorder.isStopping,
-          onPressed: () => _handleRecordToggle(context),
+        // _RecordButton(
+        //   isRecording: recorder.isRecording,
+        //   isStopping: recorder.isStopping,
+        //   onPressed: () => _handleRecordToggle(context),
+        // ),
+        // Record + pause/resume buttons
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (recorder.isSessionActive) ...[
+              _PauseButton(
+                isPaused: recorder.isPaused,
+                onPressed: () => _handlePauseToggle(context),
+              ),
+              const SizedBox(width: 28),
+            ],
+            _RecordButton(
+              isRecording: recorder.isRecording,
+              isStopping: recorder.isStopping,
+              onPressed: () => _handleRecordToggle(context),
+            ),
+          ],
         ),
 
         const SizedBox(height: 20),
 
+        // Text(
+        //   recorder.isIdle
+        //       ? 'Tap to start recording'
+        //       : recorder.isRecording
+        //       ? 'Tap again to stop and generate notes'
+        //       : 'Processing...',
+        //   style: Theme.of(context).textTheme.bodyMedium,
+        // ),
         Text(
           recorder.isIdle
               ? 'Tap to start recording'
+              : recorder.isPaused
+              ? 'Paused — tap play to resume, or the mic to stop'
               : recorder.isRecording
-              ? 'Tap again to stop and generate notes'
+              ? 'Tap pause to hold, or tap the mic to stop and generate notes'
               : 'Processing...',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
@@ -563,6 +606,33 @@ class _RecordButton extends StatelessWidget {
           ),
         ),
       ]),
+    );
+  }
+}
+
+class _PauseButton extends StatelessWidget {
+  final bool isPaused;
+  final VoidCallback onPressed;
+  const _PauseButton({required this.isPaused, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onPressed,
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppTheme.surfaceOf(context),
+          border: Border.all(color: AppTheme.accent.withOpacity(0.4), width: 2),
+        ),
+        child: Icon(
+          isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+          color: AppTheme.accent,
+          size: 26,
+        ),
+      ),
     );
   }
 }
