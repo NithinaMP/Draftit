@@ -637,6 +637,8 @@ class _DetailedNotesRenderer extends StatelessWidget {
 
       // $$ block equation on its own line
       final trimmed = line.trim();
+
+
       if (trimmed.startsWith(r'$$') && trimmed.endsWith(r'$$') && trimmed.length > 4) {
         final formula = trimmed.substring(2, trimmed.length - 2);
         widgets.add(Container(
@@ -648,8 +650,10 @@ class _DetailedNotesRenderer extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: AppTheme.accent.withOpacity(0.25)),
           ),
-          alignment: Alignment.center,
-          child: _SafeMath(formula, fontSize: 18),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: _SafeMath(formula, fontSize: 18),
+          ),
         ));
         continue;
       }
@@ -738,17 +742,21 @@ class _SafeMath extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     try {
-      return Math.tex(
-        formula,
-        textStyle: TextStyle(
-          fontSize: fontSize,
-          color: AppTheme.textPrimaryOf(context),
-        ),
-        onErrorFallback: (err) => Text(
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+
+        child: Math.tex(
           formula,
-          style: GoogleFonts.robotoMono(
-            fontSize: fontSize - 1,
+          textStyle: TextStyle(
+            fontSize: fontSize,
             color: AppTheme.textPrimaryOf(context),
+          ),
+          onErrorFallback: (err) => Text(
+            formula,
+            style: GoogleFonts.robotoMono(
+              fontSize: fontSize - 1,
+              color: AppTheme.textPrimaryOf(context),
+            ),
           ),
         ),
       );

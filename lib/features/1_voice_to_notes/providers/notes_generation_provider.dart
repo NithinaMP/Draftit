@@ -56,9 +56,36 @@ class NotesGenerationProvider extends ChangeNotifier {
         throw Exception('TOO_SHORT: Recording is too short. Please speak for at least 3 seconds.');
       }
 
-      final transcript = await _aiService.transcribeAudio(audioBytes);
+      // final transcript = await _aiService.transcribeAudio(audioBytes);
+      //
+      // if (transcript.trim().isEmpty) {
+      //   throw Exception('NO_SPEECH: No speech detected in recording');
+      // }
 
-      if (transcript.trim().isEmpty) {
+      final transcript = await _aiService.transcribeAudio(audioBytes);
+      final cleanedTranscript = transcript.trim();
+
+      if (cleanedTranscript.isEmpty) {
+        throw Exception('NO_SPEECH: No speech detected in recording');
+      }
+
+// Whisper frequently hallucinates short filler text for silent or
+// near-silent audio instead of returning a truly empty string — things
+// like a lone period, "you", "thank you.", "bye bye." A real lecture
+// segment should contain multiple genuine words, so anything this short
+// is treated the same as silence.
+      final wordCount = cleanedTranscript
+          .split(RegExp(r'\s+'))
+          .where((w) => w.trim().isNotEmpty)
+          .length;
+
+      const knownHallucinations = {
+        'you', 'thank you', 'thank you.', 'thanks.', 'thanks for watching',
+        'bye', 'bye bye', '.', '..', '...', 'okay', 'ok.',
+      };
+
+      if (wordCount < 4 ||
+          knownHallucinations.contains(cleanedTranscript.toLowerCase())) {
         throw Exception('NO_SPEECH: No speech detected in recording');
       }
 
