@@ -9,6 +9,7 @@ import '../../providers/job_application_provider.dart';
 import '../../providers/master_profile_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_widgets.dart';
+import '../widgets/skill_suggestion_section.dart';
 import 'master_profile_screen.dart';
 import 'jd_input_screen.dart';
 import 'optimization_view_screen.dart';
@@ -68,6 +69,7 @@ class _CareerBuilderScreenState extends State<CareerBuilderScreen>
               return CustomScrollView(
                 slivers: [
                   SliverToBoxAdapter(child: _header(context, profileProv)),
+                  const SliverToBoxAdapter(child: SkillSuggestionSection()),
                   // SliverToBoxAdapter(child: _profileBanner(context, profileProv)),
                   SliverToBoxAdapter(
                     child: OnboardingTooltip(

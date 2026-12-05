@@ -17,7 +17,7 @@ class AppConstants {
 
   // Groq model IDs
   static const String whisperModel = 'whisper-large-v3';
-  static const String textModel = 'llama-3.3-70b-versatile';
+  static const String textModel = 'openai/gpt-oss-120b';
 
   // ── Gemini (NEW — used ONLY for Snap a Note vision feature) ────────────────
   // Isolated from Groq on purpose: if Gemini ever changes, only this one

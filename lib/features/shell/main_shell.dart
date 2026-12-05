@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../core/navigation/shell_tab_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../1_voice_to_notes/presentation/dashboard_screen.dart';
 import '../2_study_buddy/presentation/screens/study_buddy_screen.dart';
@@ -20,6 +21,24 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
   DateTime? _lastBackPressed;
+  @override
+  void initState() {
+    super.initState();
+    ShellTabController.index.value = 0;
+    ShellTabController.index.addListener(_onTabRequested);
+  }
+
+  @override
+  void dispose() {
+    ShellTabController.index.removeListener(_onTabRequested);
+    super.dispose();
+  }
+
+  void _onTabRequested() {
+    if (!mounted) return;
+    final i = ShellTabController.index.value;
+    if (i != _currentIndex) setState(() => _currentIndex = i);
+  }
 
   // Keep all screens alive with IndexedStack
   final List<Widget> _screens = const [
@@ -44,10 +63,8 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
         if (didPop) return;
         // If not on Dashboard, go to Dashboard
 
-        if (_currentIndex != 0){
-          setState(() {
-            _currentIndex = 0;
-          });
+        if (_currentIndex != 0) {
+          ShellTabController.index.value = 0;
           return;
         }
         // Double back to exit
@@ -79,7 +96,7 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
           ),
           bottomNavigationBar: _BottomNav(
             currentIndex: _currentIndex,
-            onTap: (i) => setState(() => _currentIndex = i),
+            onTap: (i) => ShellTabController.index.value = i,
             isDark: isDark,
           ),
         ),

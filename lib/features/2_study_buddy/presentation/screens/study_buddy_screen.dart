@@ -7,10 +7,6 @@ import '../../../1_voice_to_notes/data/models/lecture_model.dart';
 import '../../../1_voice_to_notes/providers/lectures_provider.dart';
 import '../../providers/exam_predictor_provider.dart';
 import '../../providers/syllabus_provider.dart';
-// import '../providers/exam_predictor_provider.dart';
-// import '../providers/syllabus_provider.dart';
-// import '../../1_voice_to_notes/providers/lectures_provider.dart';
-// import '../../1_voice_to_notes/data/models/lect/ure_model.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import 'exam_blueprint_screen.dart';
@@ -60,11 +56,19 @@ class _StudyBuddyScreenState extends State<StudyBuddyScreen>
             children: [
               _buildHeader(),
               Expanded(
-                child: Consumer2<LecturesProvider, SyllabusProvider>(
-                  builder: (_, lectures, syllabus, __) {
+                child: Consumer3<LecturesProvider, SyllabusProvider,
+                    ExamPredictorProvider>(
+                  builder: (_, lectures, syllabus, exam, __) {
+                    // Keep "questions ready" flags in sync with the lecture
+                    // list. Guarded inside the provider, so this is cheap.
+                    if (!lectures.isLoading) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        exam.refreshCoverage(lectures.lectures);
+                      });
+                    }
+
                     return CustomScrollView(
                       slivers: [
-                        // Syllabus progress banner
                         SliverToBoxAdapter(
                           child: _SyllabusBanner(
                             progress: syllabus.overallProgress,
@@ -77,51 +81,39 @@ class _StudyBuddyScreenState extends State<StudyBuddyScreen>
                             ),
                           ),
                         ),
-
-                        // Section header
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
                             child: SectionHeader(
                               title: 'Study a Lecture',
-                              subtitle: 'Select a lecture to generate exam questions',
+                              subtitle:
+                              'Select a lecture to generate exam questions',
                             ),
                           ),
                         ),
-
-                        // Lectures list
                         if (lectures.isLoading)
-                          SliverToBoxAdapter(
-                            child: _buildShimmer(),
-                          )
+                          SliverToBoxAdapter(child: _buildShimmer())
                         else if (lectures.lectures.isEmpty)
-                          SliverToBoxAdapter(
-                            child: _buildEmpty(),
-                          )
+                          SliverToBoxAdapter(child: _buildEmpty())
                         else
                           SliverPadding(
                             padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
                             sliver: SliverList(
-                              // delegate: SliverChildBuilderDelegate(
-                              //       (ctx, i) => _LectureStudyCard(
-                              //     lecture: lectures.lectures[i],
-                              //     onTap: () => _openExamBlueprint(
-                              //       lectures.lectures[i],
-                              //     ),),
-                              //
-                              //   childCount: lectures.lectures.length,
-                              // ),
-
                               delegate: SliverChildBuilderDelegate(
                                     (ctx, i) {
+                                  final lecture = lectures.lectures[i];
                                   final card = _LectureStudyCard(
-                                    lecture: lectures.lectures[i],
-                                    onTap: () => _openExamBlueprint(lectures.lectures[i]),
+                                    lecture: lecture,
+                                    coverageLoaded: exam.coverageLoaded,
+                                    hasQuestions:
+                                    exam.hasQuestionsFor(lecture.id),
+                                    onTap: () => _openExamBlueprint(lecture),
                                   );
                                   if (i == 0) {
                                     return OnboardingTooltip(
                                       tooltipKey: OnboardingService.tooltipExam,
-                                      message: 'Tap a lecture to generate exam questions 🧠',
+                                      message:
+                                      'Tap a lecture to generate exam questions 🧠',
                                       direction: TooltipDirection.below,
                                       child: card,
                                     );
@@ -200,10 +192,14 @@ class _StudyBuddyScreenState extends State<StudyBuddyScreen>
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
-        children: List.generate(3, (i) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: ShimmerBox(width: double.infinity, height: 90, borderRadius: 16),
-        )),
+        children: List.generate(
+          3,
+              (i) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child:
+            ShimmerBox(width: double.infinity, height: 90, borderRadius: 16),
+          ),
+        ),
       ),
     );
   }
@@ -305,7 +301,8 @@ class _SyllabusBanner extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: progress,
                         backgroundColor: AppTheme.borderOf(context),
-                        valueColor: const AlwaysStoppedAnimation(AppTheme.accent),
+                        valueColor:
+                        const AlwaysStoppedAnimation(AppTheme.accent),
                         minHeight: 6,
                       ),
                     ),
@@ -328,7 +325,7 @@ class _SyllabusBanner extends StatelessWidget {
                 ],
               ),
             ),
-             Icon(Icons.chevron_right_rounded,
+            Icon(Icons.chevron_right_rounded,
                 color: AppTheme.textSecondaryOf(context)),
           ],
         ),
@@ -340,9 +337,16 @@ class _SyllabusBanner extends StatelessWidget {
 // ─── Lecture Study Card ───────────────────────────────────────────────────────
 class _LectureStudyCard extends StatelessWidget {
   final LectureModel lecture;
+  final bool coverageLoaded;
+  final bool hasQuestions;
   final VoidCallback onTap;
 
-  const _LectureStudyCard({required this.lecture, required this.onTap});
+  const _LectureStudyCard({
+    required this.lecture,
+    required this.coverageLoaded,
+    required this.hasQuestions,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -379,18 +383,62 @@ class _LectureStudyCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${lecture.extractedSkills.length} skills • Tap to generate exam questions',
-                    style: Theme.of(context).textTheme.bodyMedium,
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        '${lecture.extractedSkills.length} skills',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      if (coverageLoaded) _CoverageChip(ready: hasQuestions),
+                    ],
                   ),
                 ],
               ),
             ),
-             Icon(Icons.arrow_forward_ios_rounded,
+            Icon(Icons.arrow_forward_ios_rounded,
                 color: AppTheme.textSecondaryOf(context), size: 16),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CoverageChip extends StatelessWidget {
+  final bool ready;
+  const _CoverageChip({required this.ready});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = ready ? AppTheme.success : AppTheme.amber;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            ready ? Icons.check_circle_rounded : Icons.pending_outlined,
+            size: 12,
+            color: color,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            ready ? 'Questions ready' : 'Not generated yet',
+            style: GoogleFonts.spaceGrotesk(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }

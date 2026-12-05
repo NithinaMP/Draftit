@@ -32,6 +32,49 @@ class ExamPredictorProvider extends ChangeNotifier {
 
   LectureModel? _currentLecture;
 
+  // ── Question coverage (which lectures already have generated questions) ───
+  final Set<String> _lecturesWithQuestions = {};
+  String _coverageSignature = '';
+  bool _coverageLoaded = false;
+
+  bool get coverageLoaded => _coverageLoaded;
+  bool hasQuestionsFor(String lectureId) =>
+      _lecturesWithQuestions.contains(lectureId);
+
+  /// Checks local storage for which lectures already have questions.
+  /// Cheap to call repeatedly: it only does work when the lecture list changes.
+  Future<void> refreshCoverage(List<LectureModel> lectures) async {
+    final signature = lectures.map((l) => l.id).join('|');
+    if (signature.isEmpty || signature == _coverageSignature) return;
+    _coverageSignature = signature;
+
+    try {
+      final ids = lectures.map((l) => l.id).toSet();
+      final found = <String>{};
+      for (final l in lectures) {
+        final saved = await _examBox.getQuestionsForLecture(l.id);
+        if (saved.isNotEmpty) found.add(l.id);
+      }
+      // A newer refresh (or a user change) started while we were reading.
+      if (signature != _coverageSignature) return;
+
+      final next = {..._lecturesWithQuestions.where(ids.contains), ...found};
+      final changed = !_coverageLoaded ||
+          next.length != _lecturesWithQuestions.length ||
+          !next.containsAll(_lecturesWithQuestions);
+
+      if (changed) {
+        _lecturesWithQuestions
+          ..clear()
+          ..addAll(next);
+        _coverageLoaded = true;
+        notifyListeners();
+      }
+    } catch (_) {
+      _coverageSignature = ''; // allow a retry next time
+    }
+  }
+
   // ── Getters ────────────────────────────────────────────────────────────────
   ExamGenStatus get genStatus => _genStatus;
   GradingStatus get gradingStatus => _gradingStatus;
@@ -58,6 +101,8 @@ class ExamPredictorProvider extends ChangeNotifier {
 
     final cached = await _examBox.getQuestionsForLecture(lecture.id);
     if (cached.isNotEmpty) {
+      _lecturesWithQuestions.add(lecture.id);   // ← add
+
       _questions = cached;
       _genStatus = ExamGenStatus.done;
       notifyListeners();
@@ -81,6 +126,8 @@ class ExamPredictorProvider extends ChangeNotifier {
 
       await _examBox.saveQuestionsForLecture(lecture.id, questions);
       _questions = questions;
+      if (questions.isNotEmpty) _lecturesWithQuestions.add(lecture.id);   // ← add
+
       _genStatus = ExamGenStatus.done;
       notifyListeners();
     } catch (e) {
@@ -156,6 +203,9 @@ class ExamPredictorProvider extends ChangeNotifier {
     _lastEvaluation = null;
     _currentLecture = null;
     _lectureScores.clear();
+    _lecturesWithQuestions.clear();
+    _coverageSignature = '';
+    _coverageLoaded = false;
     notifyListeners();
   }
 
@@ -168,6 +218,9 @@ class ExamPredictorProvider extends ChangeNotifier {
     _lastEvaluation = null;
     _currentLecture = null;
     _lectureScores.clear();
+    _lecturesWithQuestions.clear();
+    _coverageSignature = '';
+    _coverageLoaded = false;
     notifyListeners();
   }
 

@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 
 import 'core/router/app_router.dart';
 import 'core/services/onboarding_service.dart';
+import 'core/services/skill_suggestion_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 import 'core/constants/app_constants.dart';
@@ -131,6 +132,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
     if (uid != null && uid != _lastUid) {
       _lastUid = uid;
       OnboardingService.instance.loadForUser(uid);
+      SkillSuggestionService.instance.loadForUser(uid);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         context.read<LecturesProvider>().startListening();
@@ -144,6 +146,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
     if (uid == null) {
       _lastUid = null;
       OnboardingService.instance.clearForSignOut();
+      SkillSuggestionService.instance.clearForSignOut();
     }
   }
 

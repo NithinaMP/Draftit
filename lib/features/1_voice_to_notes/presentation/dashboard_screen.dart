@@ -1,3 +1,4 @@
+import 'package:draftit/features/1_voice_to_notes/presentation/widgets/insights_card.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -92,6 +93,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                               child: _buildStats(provider),
                             ),
                           ),
+                          const SliverToBoxAdapter(child: InsightsCard()),
+
                           SliverToBoxAdapter(
                             child: Padding(
                               padding:
