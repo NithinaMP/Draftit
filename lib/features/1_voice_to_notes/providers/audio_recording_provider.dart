@@ -72,6 +72,8 @@ class AudioRecordingProvider extends ChangeNotifier {
         encoder: AudioEncoder.aacLc,
         bitRate: 32000,
         sampleRate: 16000,
+        numChannels: 1,
+
       ),
       path: _currentFilePath!,
     );

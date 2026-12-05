@@ -92,6 +92,8 @@ class JobApplicationProvider extends ChangeNotifier {
       _currentJob = job;
       _setStatus(JobStatus.done, 'Resume ready!');
     } catch (e) {
+      debugPrint('Resume pipeline failed: $e');   // ← add this line
+
       _error = _friendlyError(e.toString());
       _setStatus(JobStatus.error, 'Failed');
     }
@@ -140,6 +142,8 @@ class JobApplicationProvider extends ChangeNotifier {
 
       _setStatus(JobStatus.done, 'Resume updated!');
     } catch (e) {
+      debugPrint('Resume pipeline failed: $e');   // ← add this line
+
       _error = _friendlyError(e.toString());
       _setStatus(JobStatus.error, 'Failed');
     }

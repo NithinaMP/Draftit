@@ -37,6 +37,8 @@ class ResumeBuilderService {
       userMessage: user,
       maxTokens: 300,
       temperature: 0.3,
+      jsonMode: false,   // ← add this in all three calls
+
     );
   }
 
@@ -77,8 +79,7 @@ class ResumeBuilderService {
         'SKILLS: ${profile.skills.join(", ")}\n\n'
         'EDUCATION:\n$eduSection\n\n'
         'EXPERIENCE:\n$expSection\n\n'
-        '${profile.certifications.isNotEmpty ? "CERTIFICATIONS:\n${profile.certifications.join(", ")}" : ""}\n\n'
-        '=== TARGET JOB ===\n'
+        '${profile.certifications.isNotEmpty ? "CERTIFICATIONS:\n${profile.certifications.map((c) => c.formatted).join("; ")}" : ""}\n\n'        '=== TARGET JOB ===\n'
         'Company: ${job.companyName}\n'
         'Role: ${job.roleTitle}\n'
         'Tone: $toneGuide\n'
@@ -99,6 +100,8 @@ class ResumeBuilderService {
       userMessage: user,
       maxTokens: 1500,
       temperature: 0.25,
+      jsonMode: false,   // ← add this in all three calls
+
     );
   }
 
@@ -127,6 +130,8 @@ class ResumeBuilderService {
       userMessage: user,
       maxTokens: 300,
       temperature: 0.4,
+      jsonMode: false,   // ← add this in all three calls
+
     );
   }
 

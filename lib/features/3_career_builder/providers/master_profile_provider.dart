@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/utils/text_sanitizer.dart';
 import '../data/local/hive_profile_box.dart';
 import '../data/models/master_profile_model.dart';
 import '../data/services/resume_builder_service.dart';
@@ -35,6 +36,16 @@ class MasterProfileProvider extends ChangeNotifier {
     notifyListeners();
     try {
       _profile = await _box.getOrCreate();
+      _profile = await _box.getOrCreate();
+
+      // Clean typographic characters (e.g. non-breaking hyphens) left in
+      // previously generated experience text so the PDF can draw them.
+      for (final e in _profile.experiences) {
+        e.professionalDescription =
+            TextSanitizer.normalize(e.professionalDescription);
+      }
+
+      _status = ProfileStatus.done;
       _status = ProfileStatus.done;
     } catch (e) {
       _error = 'Failed to load profile';

@@ -59,7 +59,7 @@ class _MainShellState extends State<MainShell> with SingleTickerProviderStateMix
 
     return PopScope(
       canPop: false,
-      onPopInvoked: (didPop) async{
+      onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
         // If not on Dashboard, go to Dashboard
 
